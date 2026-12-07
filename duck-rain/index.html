@@ -20,6 +20,9 @@ canvas#g{position:fixed;inset:0;width:100%;height:100%;display:block}
 .btn.alt{background:#fff;color:#2b6cb0;box-shadow:0 5px 0 #b9cfe6}
 .btn.sm{font-size:16px;padding:8px 16px;min-height:44px}
 .btn:focus-visible{outline:4px solid #2b6cb0;outline-offset:3px}
+#wxbar{position:fixed;left:12px;top:calc(56px + env(safe-area-inset-top));display:none;gap:8px;z-index:2}
+#wxbar button{font:inherit;font-size:16px;min-height:44px;min-width:56px;padding:6px 12px;border-radius:18px;border:3px solid #fff;background:#ffffffcc;color:#2b3a55;cursor:pointer;box-shadow:0 3px 8px #0002}
+#wxbar button[aria-pressed=true]{background:#2b6cb0;color:#fff}
 #menu{position:fixed;inset:0;display:flex;align-items:flex-end;justify-content:center;z-index:3;padding:20px 20px calc(20px + env(safe-area-inset-bottom))}
 .card{background:#ffffffe8;border-radius:32px;padding:24px 24px;max-width:440px;width:100%;text-align:center;box-shadow:0 12px 40px #0003}
 .card h1{margin:0 0 6px;font-size:36px;line-height:1.1;font-weight:400;color:#2b6cb0}
@@ -42,6 +45,7 @@ canvas#g{position:fixed;inset:0;width:100%;height:100%;display:block}
   <div class="gauge" aria-label="무지개 게이지"><i id="gi"></i></div>
   <button class="btn sm alt" id="stop">그만</button>
 </div>
+<div id="wxbar" aria-label="날씨 바꾸기"><button data-s="0">비</button><button data-s="1">눈</button><button data-s="2">가을</button></div>
 <div id="cam"><video id="vid" playsinline muted></video><canvas id="cc" width="320" height="240"></canvas></div>
 <div id="hint">카메라 앞에 서 볼까요?</div>
 
@@ -52,6 +56,12 @@ canvas#g{position:fixed;inset:0;width:100%;height:100%;display:block}
     <div class="row">
       <button class="btn" id="goCam">몸으로 하기</button>
       <button class="btn alt" id="goTouch">손가락으로 하기</button>
+    </div>
+    <div class="opt" id="wxm">
+      <button data-s="-1" aria-pressed="true">차례대로</button>
+      <button data-s="0" aria-pressed="false">비 오는 날</button>
+      <button data-s="1" aria-pressed="false">눈 오는 날</button>
+      <button data-s="2" aria-pressed="false">가을 숲</button>
     </div>
     <div class="opt" id="spd">
       <button data-v="0.7" aria-pressed="true">아주 느리게</button>
@@ -97,8 +107,8 @@ const grad=new THREE.DataTexture(new Uint8Array([90,170,255]),3,1,THREE.RedForma
 grad.minFilter=grad.magFilter=THREE.NearestFilter;grad.needsUpdate=true;
 const mats={};
 /* 색을 한 톤 눌러 주는 함수: 채도는 낮추고 밝기는 부드러운 중간 톤으로 */
-const soft=c=>{const o=new THREE.Color(c),h={};o.getHSL(h);return new THREE.Color().setHSL(h.h,h.s*.8,h.l>.7?h.l*.92:h.l)};
-const M=c=>mats[c]||(mats[c]=new THREE.MeshPhysicalMaterial({color:soft(c),roughness:.55,clearcoat:.3,clearcoatRoughness:.4,sheen:.25,sheenColor:new THREE.Color('#ffffff')}));
+const soft=c=>{const o=new THREE.Color(c),h={};o.getHSL(h);return new THREE.Color().setHSL(h.h,Math.min(1,h.s*1.08),h.l>.62?.62+(h.l-.62)*.75:h.l)};
+const M=c=>mats[c]||(mats[c]=new THREE.MeshPhysicalMaterial({color:soft(c),roughness:.42,clearcoat:.5,clearcoatRoughness:.3,sheen:.15,sheenColor:new THREE.Color('#ffffff')}));
 const EYE=new THREE.MeshPhysicalMaterial({color:'#1b1f3b',roughness:.05,clearcoat:1});
 const GLOW=new THREE.MeshBasicMaterial({color:'#ffffff'});
 const SPH=new THREE.SphereGeometry(1,28,20);
@@ -162,9 +172,9 @@ const duck=makeDuck();
 
 /* ---------- 정원 ---------- */
 const STAGES=[
-  {sky:'#8fd3ff',sky2:'#cfeaff',ground:'#8fe08a',hill:'#b4ef9c',crown:'#6fd88f',bad:'drop',good:'star',amb:'rain',done:'비가 그쳤어요!'},
-  {sky:'#b8c8ff',sky2:'#e4e2fb',ground:'#d3ddf0',hill:'#dfe6f4',crown:'#c3d3f0',bad:'snow',good:'berry',amb:'snow',done:'눈 오는 날도 최고!'},
-  {sky:'#ffb8a0',sky2:'#ffe2c4',ground:'#e9b27a',hill:'#f3c792',crown:'#ff9a52',bad:'acorn',good:'apple',amb:'leaf',done:'도토리 다 피했다!'}
+  {sky:'#3fa9f5',sky2:'#a9dcff',ground:'#5fcf5a',hill:'#8ade72',crown:'#2fb35f',bad:'drop',good:'star',amb:'rain',done:'비가 그쳤어요!'},
+  {sky:'#6f86ef',sky2:'#c9cdf6',ground:'#c4d3f0',hill:'#d5def3',crown:'#a9c0ee',bad:'snow',good:'berry',amb:'snow',done:'눈 오는 날도 최고!'},
+  {sky:'#ff8f6b',sky2:'#ffcf9e',ground:'#d9944f',hill:'#e8ad6a',crown:'#ff6a1f',bad:'acorn',good:'apple',amb:'leaf',done:'도토리 다 피했다!'}
 ];
 const gMat=new THREE.MeshStandardMaterial({roughness:.85}),hMat=gMat.clone(),cMat=new THREE.MeshPhysicalMaterial({roughness:.6,clearcoat:.25,clearcoatRoughness:.45});
 const pm=new THREE.PMREMGenerator(renderer);scene.environment=pm.fromScene(new RoomEnvironment(),.04).texture;scene.environmentIntensity=.25;
@@ -179,8 +189,8 @@ for(const [x,z,c] of [[-3,-2.5,'#ff8fab'],[3.5,-3,'#ffe14d'],[-6.5,-1,'#a78bfa']
   scene.add(mesh(CYL,M('#4caf50'),x,.2,z,.04,.4,.04));scene.add(mesh(SPH,M(c),x,.45,z,.16,.12,.16))}
 const clouds=[];for(let i=0;i<5;i++){const c=new THREE.Group();for(const [a,b,r] of [[0,0,1.2],[1.1,-.2,.9],[-1.1,-.2,.95],[.4,.5,.9]])c.add(mesh(SPH,M('#ffffff'),a,b,0,r));
   c.position.set(rnd(-25,25),rnd(9,13),rnd(-22,-14));c.userData.v=rnd(.3,.7);scene.add(c);clouds.push(c)}
-const hemi=new THREE.HemisphereLight('#fff8f2','#c9dcc0',.75);scene.add(hemi);
-const sunL=new THREE.DirectionalLight('#fff4e0',1.1);sunL.position.set(4,14,8);sunL.castShadow=true;sunL.shadow.mapSize.set(1024,1024);
+const hemi=new THREE.HemisphereLight('#fff8f2','#b9d0ae',.7);scene.add(hemi);
+const sunL=new THREE.DirectionalLight('#fff4e0',1.25);sunL.position.set(4,14,8);sunL.castShadow=true;sunL.shadow.mapSize.set(1024,1024);
 Object.assign(sunL.shadow.camera,{left:-14,right:14,top:14,bottom:-6,near:1,far:40});scene.add(sunL);
 
 /* 무지개·해 */
@@ -223,6 +233,15 @@ function setStage(i){
   for(const k in wx)wx[k].visible=k===st.amb;
 }
 setStage(0);
+S.fixed=-1; /* -1: 무지개가 뜰 때마다 다음 날씨로, 0~2: 그 날씨 고정 */
+function markWx(){document.querySelectorAll('#wxbar button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.s===S.stage))}
+document.querySelectorAll('#wxm button').forEach(b=>b.onclick=()=>{
+  S.fixed=+b.dataset.s;document.querySelectorAll('#wxm button').forEach(o=>o.setAttribute('aria-pressed',o===b));
+  if(S.fixed>=0)setStage(S.fixed);markWx()});
+document.querySelectorAll('#wxbar button').forEach(b=>b.onclick=()=>{
+  const n=+b.dataset.s;if(n===S.stage&&S.mode==='play')return;
+  if(S.fixed>=0)S.fixed=n;
+  clearItems();setStage(n);S.gauge=0;setGauge();S.mode='play';S.spawn=1.2;markWx();say(['비가 와요!','눈이 와요!','가을이에요!'][n])});
 
 /* ---------- 소리 ---------- */
 let AC=null;
@@ -285,13 +304,13 @@ function setGauge(){$('gi').style.width=(S.gauge/S.goal*100)+'%'}
 function say(t){S.bubble={t,life:1.6};$('bub').textContent=t}
 function clearItems(){for(const it of S.items){scene.remove(it.g,it.sh)}S.items=[]}
 function begin(){
-  audio();S.mode='play';S.gauge=0;clearItems();S.spawn=1.2;S.d.x=S.d.tx=.5;
+  audio();if(S.fixed>=0)setStage(S.fixed);markWx();$('wxbar').style.display='flex';S.mode='play';S.gauge=0;clearItems();S.spawn=1.2;S.d.x=S.d.tx=.5;
   $('menu').style.display='none';$('hud').style.display='flex';$('msg').textContent='';
   $('hud').style.right=S.cam?'':'12px';setGauge();say('같이 놀자!');
 }
 $('goTouch').onclick=()=>{S.cam=false;$('cam').style.display='none';begin()};
 $('goCam').onclick=async()=>{audio();if(S.cam||await startCam())begin()};
-$('stop').onclick=()=>{S.mode='menu';$('menu').style.display='flex';$('hud').style.display='none';$('hint').style.display='none';clearItems()};
+$('stop').onclick=()=>{$('wxbar').style.display='none';S.mode='menu';$('menu').style.display='flex';$('hud').style.display='none';$('hint').style.display='none';clearItems()};
 document.querySelectorAll('#spd button').forEach(b=>b.onclick=()=>{S.speed=+b.dataset.v;document.querySelectorAll('#spd button').forEach(o=>o.setAttribute('aria-pressed',o===b))});
 $('snd').onclick=()=>{S.sound=!S.sound;$('snd').setAttribute('aria-pressed',S.sound);$('snd').textContent=S.sound?'소리 켜짐':'소리 꺼짐'};
 
@@ -349,7 +368,7 @@ function update(dt,t,now){
 
   if(S.mode==='menu')return;
   if(party){S.party-=dt;if(Math.random()<.6)burst(rnd(-8,8),9,rnd(-3,2),['#ff6b6b','#ffe14d','#7ed957','#4dc3ff','#a78bfa'][Math.random()*5|0],1,.12,true);
-    if(S.party<=0){setStage((S.stage+1)%STAGES.length);S.gauge=0;setGauge();S.mode='play';S.spawn=1.5;say('또 해 볼까?')}return}
+    if(S.party<=0){setStage(S.fixed>=0?S.fixed:(S.stage+1)%STAGES.length);markWx();S.gauge=0;setGauge();S.mode='play';S.spawn=1.5;say('또 해 볼까?')}return}
   if(S.cam)$('hint').style.display=now-S.seenAt>1500?'block':'none';
 
   S.spawn-=dt;if(S.spawn<=0&&S.items.length<4){spawn();S.spawn=(1.5+rnd(0,.8))/S.speed}
