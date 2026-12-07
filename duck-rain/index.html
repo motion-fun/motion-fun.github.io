@@ -48,7 +48,7 @@ canvas#g{position:fixed;inset:0;width:100%;height:100%;display:block}
   <div class="gauge" aria-label="무지개 게이지"><i id="gi"></i></div>
   <button class="btn sm alt" id="stop">그만</button>
 </div>
-<div id="wxbar" aria-label="날씨 바꾸기"><button data-s="0">봄</button><button data-s="1">눈</button><button data-s="2">가을</button></div>
+<div id="wxbar" aria-label="날씨 바꾸기"><button data-s="0">봄</button><button data-s="2">가을</button><button data-s="1">눈</button></div>
 <div id="cam"><video id="vid" playsinline muted></video><canvas id="cc" width="320" height="240"></canvas></div>
 <div id="hint">카메라 앞에 서 볼까요?</div>
 
@@ -63,8 +63,8 @@ canvas#g{position:fixed;inset:0;width:100%;height:100%;display:block}
     <div class="opt" id="wxm">
       <button data-s="-1" aria-pressed="true">차례대로</button>
       <button data-s="0" aria-pressed="false">봄날</button>
-      <button data-s="1" aria-pressed="false">눈 오는 날</button>
       <button data-s="2" aria-pressed="false">가을 숲</button>
+      <button data-s="1" aria-pressed="false">눈 오는 날</button>
     </div>
     <div class="opt" id="spd">
       <button data-v="0.7" aria-pressed="true">아주 느리게</button>
@@ -195,7 +195,7 @@ const STAGES=[
   {sky:'#6f86ef',sky2:'#c9cdf6',ground:'#c4d3f0',hill:'#d5def3',mtN:'#b9c9ec',mtF:'#a0b0e0',bad:'snow',good:'berry',amb:'snow',done:'눈 오는 날도 최고!',
    ouch:['앗 차가워!','으아 추워!','푸르르~'],hit:'#ffffff',crowns:['#dbe7ff','#cddcf5','#eef3ff']},
   {sky:'#ff9a6b',sky2:'#ffd3a3',ground:'#d9944f',hill:'#e2a560',mtN:'#c8743a',mtF:'#b88c9e',bad:'maple',good:'apple',amb:'leaf',done:'낙엽 다 피했다!',
-   ouch:['스르르~'],hit:'#ff8a1f',crowns:['#e8412c','#ff8a1f','#ffc52e','#d9572b','#b8cf3a','#ff6a3d']}
+   ouch:['스르르~','바스락!','앗 낙엽이다!','사르르~','간질간질~'],hit:'#ff8a1f',crowns:['#e8412c','#ff8a1f','#ffc52e','#d9572b','#b8cf3a','#ff6a3d']}
 ];
 const dummy=new THREE.Object3D();
 const gMat=new THREE.MeshStandardMaterial({roughness:.85}),hMat=gMat.clone();
@@ -323,6 +323,7 @@ function setStage(i){
   for(const k in wx)wx[k].visible=k===st.amb;
 }
 setStage(0);
+const ORDER=[0,2,1]; /* 봄 → 가을 → 겨울 */
 S.fixed=-1; /* -1: 무지개가 뜰 때마다 다음 날씨로, 0~2: 그 날씨 고정 */
 function markWx(){document.querySelectorAll('#wxbar button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.s===S.stage))}
 document.querySelectorAll('#wxm button').forEach(b=>b.onclick=()=>{
@@ -470,7 +471,7 @@ function update(dt,t,now){
 
   if(S.mode==='menu')return;
   if(party){S.party-=dt;if(Math.random()<.6)burst(rnd(-8,8),9,rnd(-3,2),['#ff6b6b','#ffe14d','#7ed957','#4dc3ff','#a78bfa'][Math.random()*5|0],1,.12,true);
-    if(S.party<=0){setStage(S.fixed>=0?S.fixed:(S.stage+1)%STAGES.length);markWx();S.gauge=0;setGauge();S.mode='play';S.spawn=1.5;say('또 해 볼까?')}return}
+    if(S.party<=0){setStage(S.fixed>=0?S.fixed:ORDER[(ORDER.indexOf(S.stage)+1)%3]);markWx();S.gauge=0;setGauge();S.mode='play';S.spawn=1.5;say('또 해 볼까?')}return}
   S.outFor=S.cam&&S.out?S.outFor+dt:0;
   let warn='';
   if(S.cam){if(now-S.seenAt>1500)warn='카메라 앞에 서 볼까요?';else if(S.outFor>.25)warn=S.outMsg}
