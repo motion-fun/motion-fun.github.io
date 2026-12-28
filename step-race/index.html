@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>스텝 레이스</title>
+<meta name="claude:search" content="스텝퍼 운동을 카메라로 인식해 달리는 3D 달리기 게임. 스텝퍼를 밟으면 다리 움직임을 읽어 내 동물 캐릭터가 달리고, 동물 선수 다섯과 순위를 겨룬다. 들판, 도심, 산, 바다 코스를 밝고 진한 색의 3D로 보여 주고, 끝난 경기의 등수와 시간, 걸음 수를 기록으로 모아 보여 준다. 모션인식 운동 게임, 홈트 레이싱.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light;--ink:#12303a;--red:#ff4d2e;--sun:#ffd21f;--paper:#fff;--d:"Black Han Sans","Apple SD Gothic Neo",sans-serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:#4fb0ea;color:var(--ink);font:16px/1.5 "IBM Plex Sans KR","Apple SD Gothic Neo",sans-serif;-webkit-user-select:none;user-select:none;word-break:keep-all}
+[hidden]{display:none!important}
+#g{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+button{font:600 16px/1.2 inherit;font-family:inherit;color:inherit;border:0;background:none;min-height:44px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+h1,h2,.num{font-family:var(--d);font-weight:400;line-height:1.05;margin:0}
+.bib{position:relative;background:var(--paper);border-radius:10px;box-shadow:0 5px 0 #12303a2e}
+.bib::before,.bib::after{content:"";position:absolute;top:9px;width:9px;height:9px;border-radius:50%;background:var(--ink)}
+.bib::before{left:10px}.bib::after{right:10px}
+.go{background:var(--red);color:#fff;font:400 22px/1 var(--d);border-radius:10px;min-height:58px;width:100%}
+.sub{background:#e8f3f6;border-radius:10px;min-height:48px;width:100%}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="g"></canvas>
+
+<style>
+.panel{position:fixed;z-index:5;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));margin:auto;max-width:460px;padding:22px 18px 16px;max-height:calc(100% - 24px - env(safe-area-inset-top));overflow-y:auto}
+#title{position:fixed;z-index:4;top:calc(22px + env(safe-area-inset-top));left:20px;color:#fff;pointer-events:none}
+#title h1{font-size:clamp(46px,13vw,76px);text-shadow:0 4px 0 #12303a66}
+#title p{margin:8px 0 0;font-weight:600;font-size:17px;text-shadow:0 1px 4px #12303acc}
+.row{display:flex;gap:6px;align-items:center;margin-bottom:9px}
+.row>b{flex:0 0 36px;font-weight:600;font-size:15px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;flex:1}
+.seg button{background:#e8f3f6;border-radius:8px;font-size:15px;padding:4px 0}
+.seg button[aria-pressed=true]{background:var(--ink);color:#fff}
+#menu .go{margin:6px 0 8px}.three{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.three .sub{font-size:15px;padding:0 4px}
+@media (min-width:760px){.panel{left:auto;right:4vw;margin:0;width:420px;bottom:4vh}#title{left:4vw;top:6vh}}
+@media (max-height:560px){.panel{left:auto;right:12px;margin:0;width:min(400px,58vw);padding:16px 14px 12px}.row{margin-bottom:5px}#title h1{font-size:40px}#title p{max-width:32vw}}
+</style>
+<header id="title"><h1>스텝 레이스</h1><p>스텝퍼를 밟으면 내 선수가 달려요</p></header>
+<section id="menu" class="panel bib">
+  <div class="row"><b>선수</b><div class="seg" id="animal"></div></div>
+  <div class="row"><b>코스</b><div class="seg" id="course"></div></div>
+  <div class="row"><b>거리</b><div class="seg" id="dist"></div></div>
+  <div class="row"><b>상대</b><div class="seg" id="level"></div></div>
+  <button class="go" id="goCam" disabled>게임 불러오는 중</button>
+  <div class="three"><button class="sub" id="goHelp">이용 안내</button><button class="sub" id="goRec">내 기록</button><button class="sub" id="goTap" disabled>카메라 없이</button></div>
+</section>
+
+<style>
+#ready{position:fixed;inset:0;z-index:6;background:var(--ink);color:#fff;display:flex;flex-direction:column}
+#stage{position:relative;flex:1;overflow:hidden;background:#0b2028}
+#stage video,#stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;transform:scaleX(-1)}
+#stage.back video,#stage.back canvas,#pip.back canvas{transform:none}
+#guide{position:absolute;inset:7% 26%;border:3px dashed #ffffff88;border-radius:90px;transition:border-color .2s}
+#stage.ok #guide{border-color:var(--sun)}
+#rmsg{padding:16px 18px calc(14px + env(safe-area-inset-bottom));text-align:center}
+#rmsg h2{font-size:clamp(26px,7vw,40px)}#rmsg p{margin:8px auto 12px;max-width:34em}
+#pips{display:flex;gap:8px;justify-content:center;margin:0 0 14px}
+#pips i{width:28px;height:28px;border-radius:50%;background:#ffffff2e}#pips i.on{background:var(--sun)}
+#rmsg .row{justify-content:center;margin:0 auto;max-width:460px}#rmsg button{flex:1;background:#ffffff24;border-radius:10px;padding:0 8px}
+</style>
+<section id="ready" hidden>
+  <div id="stage"><video id="vid" playsinline muted></video><canvas id="skel"></canvas><div id="guide"></div></div>
+  <div id="rmsg"><h2 id="rh">카메라를 켜는 중</h2><p id="rp">카메라 사용을 허용해 주세요.</p><div id="pips"></div>
+    <div class="row"><button id="flip">카메라 전환</button><button id="sens">민감도 보통</button><button id="back">처음으로</button></div></div>
+</section>
+
+<style>
+#hud{position:fixed;inset:0;z-index:3;pointer-events:none;padding:calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom))}
+#map{position:absolute;top:calc(12px + env(safe-area-inset-top));left:12px;width:166px;padding:4px 4px 7px;background:#fff;border-radius:10px;box-shadow:0 5px 0 #12303a2e;text-align:center}
+#map svg{display:block;width:100%}#rim polyline{fill:none;stroke-width:34;stroke-linecap:round;stroke-linejoin:round}
+#left{font:400 23px/1.1 var(--d)}#gap{font-size:14px;font-weight:600;line-height:1.3}
+#rank{position:absolute;top:calc(12px + env(safe-area-inset-top));left:188px;width:118px;padding:14px 8px 8px;text-align:center}
+#rank .num{font-size:84px;line-height:.9}#rank span{font:400 22px var(--d)}
+#rank.up{animation:pop .5s}@keyframes pop{40%{transform:scale(1.18) rotate(-4deg)}}
+#quit{position:absolute;top:calc(8px + env(safe-area-inset-top));right:8px;width:44px;height:44px;pointer-events:auto;background:#fff;border-radius:10px;font:400 15px var(--d)}
+#beat{position:absolute;left:12px;bottom:calc(12px + env(safe-area-inset-bottom));background:var(--ink);color:#fff;border-radius:10px;padding:10px 14px}
+#beat .num{font-size:56px}#beat small{display:block;font-size:15px}
+#pip{position:absolute;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));width:min(30vw,170px);border-radius:10px;overflow:hidden;border:4px solid #fff;background:#0b2028}
+#pip canvas{display:block;width:100%;transform:scaleX(-1)}#pip.bad{border-color:var(--red)}
+#warn{position:absolute;left:12px;right:12px;bottom:46%;text-align:center}#warn span{display:inline-block;background:var(--red);color:#fff;font:400 26px/1.25 var(--d);padding:10px 18px;border-radius:10px}
+#combo{position:absolute;top:calc(156px + env(safe-area-inset-top));left:188px;color:#fff;font:400 22px/1 var(--d);text-shadow:0 2px 0 #12303a,0 0 10px #12303a80;white-space:nowrap}
+#combo span{font-size:44px;margin-right:4px}#combo[data-tier="1"] span{color:#ffb03a}#combo[data-tier="2"] span{color:#8fe0ff}#combo[data-tier="3"] span{color:#ffe14d}
+#combo.hit span{display:inline-block;animation:hit .16s}@keyframes hit{from{transform:scale(1.28)}}
+#sprint{position:absolute;left:12px;right:calc(min(30vw,170px) + 32px);bottom:calc(126px + env(safe-area-inset-bottom));background:var(--sun);border-radius:10px;padding:9px 14px 12px;box-shadow:0 5px 0 #12303a2e}
+#sprint div{display:flex;justify-content:space-between;align-items:baseline;font:400 24px var(--d)}#sprint i{display:block;height:14px;margin-top:6px;border-radius:7px;background:#12303a33;overflow:hidden}#sprint b{display:block;height:100%;width:0;background:var(--red);transition:width .15s}
+#big{position:absolute;left:0;right:0;top:28%;text-align:center;color:#fff;font:400 clamp(38px,11vw,80px)/1.1 var(--d);text-shadow:0 4px 0 #12303a,0 0 18px #12303a88;padding:0 12px}
+#big.pop{animation:in .35s}@keyframes in{from{transform:scale(1.7);opacity:0}}
+#pads{position:absolute;inset:auto 12px calc(12px + env(safe-area-inset-bottom)) 150px;display:flex;gap:8px;pointer-events:auto}
+#pads button{flex:1;height:96px;border-radius:10px;background:#ffffffe0;font:400 24px var(--d);touch-action:none}#pads button.next{background:var(--sun)}
+@media (max-height:560px){#sprint{left:150px;right:290px;bottom:calc(12px + env(safe-area-inset-bottom))}#pads{left:auto;width:270px}#pads button{height:76px}}
+@media (max-width:370px){#map{width:150px}#combo{left:170px}#rank{left:170px;width:108px}#rank .num{font-size:70px}}
+</style>
+<section id="hud" hidden>
+  <div id="rank" class="bib"><div class="num" id="rn">1</div><span id="rt">등 / 6</span></div>
+  <div id="map"><svg viewBox="0 0 160 150" role="img" aria-label="코스 요약 지도">
+    <g id="rim"></g><path id="road" d="M18 108H112C148 108 148 64 112 64H48C12 64 12 20 48 20H138" fill="none" stroke="#fff1d6" stroke-width="24" stroke-linecap="round"/>
+    <g id="land"></g><g fill="#12303a"><path d="M137 11h3v18h-3z"/><path d="M140 11h12v9h-12z" fill="#ff4d2e"/></g><g id="dots"></g><rect x="4" y="130" width="152" height="16" rx="8" fill="#12303a"/><g id="zoom"></g></svg>
+    <div id="left"></div><div id="gap"></div></div><button id="quit">그만</button>
+  <div id="big" role="status"></div><div id="warn" hidden><span></span></div>
+  <div id="combo" hidden><span id="cbN"></span>콤보</div>
+  <div id="sprint" hidden><div><span id="spN"></span><span id="spT"></span></div><i><b id="spB"></b></i></div>
+  <div id="beat"><div class="num" id="total">0</div><small>총 걸음 수</small></div>
+  <div id="pip"><canvas id="pc"></canvas></div>
+  <div id="pads" hidden><button id="pl">왼발</button><button id="pr">오른발</button></div>
+</section>
+
+<style>
+#res h2{font-size:40px;margin-bottom:10px}
+#res ol{list-style:none;margin:0 0 10px;padding:0}
+#res li{display:grid;grid-template-columns:44px 1fr auto;align-items:center;padding:4px 10px;border-radius:8px;font-weight:600}
+#res li b{font:400 20px var(--d)}#res li.me{background:var(--sun)}
+#stats,#recSum{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center;margin-bottom:10px}
+#stats{grid-template-columns:repeat(5,auto)!important}#stats .num,#recSum .num{font-size:25px}#recSum small{font-size:14px}#stats small{font-size:13px;white-space:nowrap}#rec{margin:0;text-align:center;font-weight:600}#saved{margin:0 0 10px;text-align:center;font-size:14px}
+</style>
+<section id="res" class="panel bib" hidden>
+  <h2 id="resH"></h2><ol id="list"></ol><div id="stats"></div><p id="rec"></p><p id="saved" role="status"></p>
+  <button class="go" id="again">다시 달리기</button><button class="sub" id="home" style="margin-top:8px">처음으로</button>
+</section>
+<style>
+#recs{display:flex;flex-direction:column}#recs h2{font-size:36px;margin-bottom:12px}
+#recBest{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px;text-align:center}
+#recBest div{background:var(--sun);border-radius:8px;padding:7px 2px}#recBest b{display:block;font:400 18px var(--d)}#recBest span{font-size:14px;font-weight:600}
+#recList{list-style:none;margin:0;padding:0;overflow-y:auto;max-height:38vh;touch-action:pan-y}
+#recList li{display:grid;grid-template-columns:42px 1fr auto;gap:6px;align-items:center;padding:7px 0;border-top:1px solid #d5e3e8}
+#recList b{font:400 21px var(--d)}#recList strong{display:block;font-weight:600;line-height:1.3}#recList small{font-size:13px}#recList button{font-size:14px;padding:0 8px;background:#e8f3f6;border-radius:8px}
+#recNone{text-align:center;margin:14px 0}#recWhere{font-size:14px;margin:8px 0;text-align:center}
+</style>
+<section id="recs" class="panel bib" hidden>
+  <h2>내 기록</h2><div id="recSum"></div><div id="recBest"></div><ul id="recList"></ul><p id="recNone">아직 기록이 없어요. 한 경기를 끝까지 달리면 여기에 쌓여요.</p>
+  <p id="recWhere"></p><button class="go" id="recBack">처음으로</button>
+</section>
+<style>
+#help{user-select:text;-webkit-user-select:text}#help h2{font-size:36px;margin-bottom:10px}#help h3{font:400 21px/1.2 var(--d);margin:16px 0 4px}
+#help svg{display:block;width:100%;border-radius:8px;background:#dff3fb}#help svg text{font:600 13px "IBM Plex Sans KR",sans-serif;fill:var(--ink)}
+#help ol,#help ul{margin:0;padding-left:1.3em;font-size:15.5px}#help li{margin:4px 0}#help .go{margin-top:16px;position:sticky;bottom:0;box-shadow:0 18px 0 #fff,0 -8px 0 #fff}
+</style>
+<section id="help" class="panel bib" hidden>
+  <h2>이용 안내</h2>
+  <svg viewBox="0 0 360 170" role="img" aria-label="폰을 스텝퍼 앞 1.5~2m에 세우고 온몸이 나오게 하는 그림">
+    <path d="M0 142h360v28H0z" fill="#e4b06c"/><path d="M63 92 262 14V140L63 112z" fill="#ffd21f" opacity=".45"/>
+    <g fill="#12303a"><rect x="52" y="76" width="12" height="50" rx="3"/><path d="M48 126h20l8 16H40z"/></g><rect x="61" y="80" width="3" height="40" fill="#8fd3f5"/>
+    <path d="M250 142h62l-6-10h-50z" fill="#12303a"/><path d="M252 121h28v7h-28zM284 129h28v7h-28z" fill="#ff4d2e"/>
+    <g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="m282 86-20 14 4 18M283 86l8 22 5 18" stroke="#12303a" stroke-width="11"/><path d="m281 52-18 14-10-9M283 52l14 16 12-6" stroke="#f0b465" stroke-width="8"/><path d="M282 50v34" stroke="#ff4d2e" stroke-width="22"/></g><circle cx="282" cy="25" r="13" fill="#f0b465"/>
+    <path d="M74 156h176m-170-5-6 5 6 5m164-10 6 5-6 5" fill="none" stroke="#12303a" stroke-width="2"/><rect x="122" y="146" width="80" height="20" rx="6" fill="#e4b06c"/><text x="162" y="161" text-anchor="middle">1.5~2m</text><text x="58" y="66" text-anchor="middle">폰</text><text x="336" y="136" text-anchor="middle">스텝퍼</text>
+  </svg>
+  <h3>준비하기</h3>
+  <ul><li>폰을 스텝퍼 앞 1.5~2m에 세우고 머리부터 발까지 나오게 해 주세요.</li><li>밝은 곳에서, 다리 윤곽이 보이는 옷이면 더 잘 읽어요.</li><li>크롬이나 사파리로 열어 주세요. 앱 안에서 열면 카메라가 막힐 수 있어요.</li></ul>
+  <h3>달리기</h3>
+  <ol><li>선수, 코스, 거리, 상대를 고르고 "스텝퍼로 달리기"를 눌러요.</li><li>카메라를 허용하고 스텝퍼를 여섯 걸음 밟으면 자동으로 출발해요.</li><li>한 걸음에 1.5m씩 나아가요. 빨리 밟을수록 빨라지고, 멈추면 선수도 멈춰요.</li></ol>
+  <h3>화면 보기</h3>
+  <ul><li>왼쪽 위 지도에 선수들의 위치가 나와요. 테두리가 진한 점이 나고, 길 위의 물병은 급수대, 별표는 스퍼트 구간이에요.</li><li>지도 아래 띠는 내 앞뒤 30m를 확대한 거예요. 오른쪽이 앞이에요.</li><li>왼쪽 아래 숫자는 이번 경기의 총 걸음 수예요.</li></ul>
+  <h3>더 재미있게</h3>
+  <ul><li>스퍼트가 뜨면 10초 동안 내 평균보다 조금 빨리 밟아요. 목표를 채우면 별을 받아요.</li><li>비슷한 박자로 계속 밟으면 콤보가 쌓여요. 20, 50, 100콤보가 되면 발밑 불꽃이 주황, 파랑, 황금색으로 바뀌어요.</li><li>같은 코스와 거리를 다시 달리면 가장 빨랐던 "지난 나"가 반투명하게 함께 달려요. 등수에는 들어가지 않아요.</li><li>달리다 보면 소나기, 무지개, 노을, 동물 떼를 만나요.</li></ul>
+  <h3>잘 안 될 때</h3>
+  <ul><li>카메라를 켰을 경우, 출발 전 카메라 화면 맨 아래의 "민감도" 버튼으로 조절해요. 걸음이 덜 세지면 높음, 저절로 세지면 낮음으로 바꿔요.</li><li>다리가 안 보인다고 나오면 폰을 조금 뒤로 옮겨요.</li><li>카메라를 못 쓰면 "카메라 없이"를 누르고 왼발, 오른발 버튼을 번갈아 눌러요.</li></ul>
+  <h3>기록과 카메라</h3>
+  <ul><li>끝까지 달린 경기만 "내 기록"에 저장돼요.</li><li>카메라 영상은 이 기기 안에서만 읽고, 저장하거나 보내지 않아요.</li><li>어지럽거나 무릎이 아프면 바로 멈추고 쉬어 주세요.</li></ul>
+  <button class="go" id="helpBack">확인했어요</button>
+</section>
+<script src="pose/pose.js" defer></script>
+<script type="module" src="main.js"></script>
+</body>
+</html>
