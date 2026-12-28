@@ -56,13 +56,23 @@ export class Runner {
     this.arms = [-1, 1].map(s => { const u = piv(b, s * .41, .45, 0); u.rotation.z = s * .28; u.add(m(CAP, limb, 0, -.16, 0, .1, .12, .1)); const l = piv(u, 0, -.32, 0); l.add(m(CAP, limb, 0, -.12, 0, .092, .1, .092), m(SPH, a.limb || a.belly, 0, -.3, 0, .12)); return { u, l }; });
     this.legs = [-1, 1].map(s => { const u = piv(b, s * .2, -.22, 0); u.add(m(CAP, limb, 0, -.17, 0, .13, .13, .13)); const l = piv(u, 0, -.38, 0); l.add(m(CAP, limb, 0, -.13, 0, .11, .11, .11), m(SPH, a.shirt, 0, -.34, -.08, .15, .11, .24), m(SPH, '#ffffff', 0, -.41, -.08, .155, .05, .245)); return { u, l }; });
     const sh = new THREE.Mesh(new THREE.CircleGeometry(.6, 20).rotateX(-Math.PI / 2), bendy(new THREE.MeshBasicMaterial({ color: '#2c2418', transparent: true, opacity: .3, depthWrite: false }))); sh.position.set(.12, .04, 0); this.g.add(sh);
-    this.g.add(this.tag = tag(me ? '나' : a.name, me)); this.cheer = 0; this.run = 0; this.drink = 0;
+    this.g.add(this.tag = tag(me ? '나' : a.name, me)); this.tag.renderOrder = me ? 20 : 0; this.cheer = 0; this.run = 0; this.drink = 0;
     const cup = this.cup = new THREE.Group(); cup.position.set(0, -.36, -.06); cup.add(m(CUP, '#ffffff', 0, 0, 0, 1), m(SPH, '#4fc3f7', 0, .12, 0, .1, .02, .1)); cup.visible = false; this.arms[1].l.add(cup);
   }
-  // 콤보 불꽃: 0 없음, 1 주황, 2 파랑, 3 황금
+  // 콤보 불꽃: 1 발(주황), 2 발과 손(파랑), 3 발과 손과 머리(황금)
   flame(tier, t) {
-    if (tier && !this.fire) this.fire = this.legs.flatMap(L => [0, 1, 2].map(i => { const o = new THREE.Mesh(CON, bendy(new THREE.MeshBasicMaterial({ transparent: true, opacity: .85, depthWrite: false }))); o.rotation.x = Math.PI / 2 - .35; o.frustumCulled = false; o.i = i; L.l.add(o); return o; }));
-    this.fire?.forEach((o, k) => { o.visible = tier > 0; if (!tier) return; const f = 1 + Math.sin(t * 31 + k * 2.1) * .22, s = [1, .72, .42][o.i] * (.8 + tier * .22), h = .85 * s * f; o.material.color.set(FIRE[tier - 1][o.i]); o.scale.set(.2 * s, h, .2 * s); o.position.set(0, -.3 + h * .16, .1 + h * .46); });
+    if (tier && !this.fire) {
+      const cone = (p, from, o) => [0, 1, 2].map(i => { const f = new THREE.Mesh(CON, bendy(new THREE.MeshBasicMaterial({ transparent: true, opacity: .85, depthWrite: false }))); f.frustumCulled = false; f.renderOrder = 5 + i; p.add(f); return Object.assign(f, { i, from }, o); });
+      const hand = this.arms.map(A => { const g = new THREE.Group(); g.position.set(0, -.3, 0); A.l.add(g); return Object.assign(g, { A }); }); this.hands = hand;
+      this.fire = [...this.legs.flatMap(L => cone(L.l, 1, { k: 1, rx: Math.PI / 2 - .35, y: -.3, z: .1, dy: .16, dz: .46 })), ...hand.flatMap(g => cone(g, 2, { k: .95, rx: .45, y: .02, z: .02, dy: .42, dz: .2 })),
+        ...[[0, 1.35, 0], [-.24, .95, .3], [.24, .95, -.3]].flatMap(([x, k, rz]) => cone(this.head, 3, { k, rx: .3, rz, x, y: .42, z: .08, dy: .45, dz: .14 }))];
+    }
+    this.hands?.forEach(g => g.quaternion.copy(g.A.u.quaternion).multiply(g.A.l.quaternion).invert());   // 손 불꽃은 팔이 흔들려도 위로 타오릅니다.
+    this.tag.position.y = tier === 3 ? 3.75 : 3.15;
+    this.fire?.forEach((o, n) => {
+      o.visible = tier >= o.from; if (!o.visible) return; const s = [1, .72, .42][o.i] * (.8 + tier * .14) * o.k, h = .85 * s * (1 + Math.sin(t * 31 + n * 2.1) * .22);
+      o.material.color.set(FIRE[tier - 1][o.i]); o.scale.set(.2 * s, h, .2 * s); o.rotation.set(o.rx, 0, o.rz || 0); o.position.set((o.x || 0) - Math.sin(o.rz || 0) * h * .45, o.y + h * o.dy, o.z + h * o.dz);
+    });
   }
   // 반투명한 '지난 나'로 바꿉니다.
   fade() {
