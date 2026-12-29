@@ -183,7 +183,7 @@ function tick(dt, now) {
   if (m === 'done') { R.fin += dt; me.v *= Math.exp(-dt * 1.5); me.d += me.v * dt; me.phase += me.v / STRIDE * Math.PI * dt; for (const r of racers.slice(1)) { r.v *= Math.exp(-dt * .9); r.d += r.v * dt; r.phase += r.v / STRIDE * Math.PI * dt; } }
   if (m === 'menu' || m === 'ready') { R.demo += dt * 5 * K; racers.forEach((r, i) => { r.v = 5 * K; r.d = R.demo + ([1.6, -.4, 0, -1.4, .3, -2][i] + Math.sin(t * .5 + i) * .5) * K; r.phase += dt * 8.5; }); }
   const base = m === 'menu' || m === 'ready' ? R.demo : me.d;
-  for (const r of racers) { const z = -(r.d - base) * U; r.g.position.z = z; r.g.visible = z < 14 && z > -190; const run = m === 'count' ? 0 : clamp(r.v / K / 6.5, 0, 1) * (r.v > .15 ? 1 : 0); r.cheer += ((m === 'done' && r === me && R.fin > .8 ? 1 : 0) - r.cheer) * Math.min(1, dt * 5); r.pose(run, t, dt); }
+  for (const r of racers) { const z = -(r.d - base) * U; r.g.position.z = z; r.g.visible = z < 14 && z > -190; if (r !== me) r.tag.visible = z < 1.5 && z > -45; const run = m === 'count' ? 0 : clamp(r.v / K / 6.5, 0, 1) * (r.v > .15 ? 1 : 0); r.cheer += ((m === 'done' && r === me && R.fin > .8 ? 1 : 0) - r.cheer) * Math.min(1, dt * 5); r.pose(run, t, dt); }
   if (ghost) { const z = -(ghost.d - base) * U; ghost.g.position.z = z; ghost.g.visible = m !== 'done' && z < 14 && z > -190; ghost.pose(clamp(ghost.v / K / 6.5) * (ghost.v > .15 ? 1 : 0), t, dt); }
   if (conf.visible) { let live = false; bits.forEach((b, i) => { b.y -= b.s * dt; if (b.y > 0) live = true; dm.position.set(b.x + Math.sin(t * 2 + i) * .3, Math.max(-5, b.y), b.z); dm.rotation.set(t * 3 + i, t * 2 + b.r, 0); dm.updateMatrix(); conf.setMatrixAt(i, dm.matrix); }); conf.instanceMatrix.needsUpdate = true; conf.visible = live; }
   // 카메라
@@ -242,7 +242,7 @@ function seen(r) {
   P.hint = !lm ? '몸이 안 보여요. 카메라 앞으로 와 주세요' : lm[25].y > .98 || lm[26].y > .98 ? '무릎이 안 보여요. 폰을 뒤로 옮겨 주세요' : '다리가 잘 안 보여요';
   if (R.mode === 'ready') {
     const c = sk.canvas; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } sk.clearRect(0, 0, w, h); if (lm) draw(sk, lm, w, h); $('stage').classList.toggle('ok', meter.legs);
-    meter.legs ? say('스텝퍼를 밟아 보세요', '여섯 걸음을 읽으면 바로 출발해요. 숫자가 안 오르면 민감도를 높여 주세요.') : say(P.hint, '머리부터 발까지 다 나오면 가장 잘 읽어요. 폰은 스텝퍼 앞 1.5~2m에 세워 두세요.');
+    meter.legs ? say('스텝퍼를 밟아 보세요', '여섯 걸음이면 출발해요. 안 세지면 민감도를 높여 주세요.') : say(P.hint, '폰을 1.5~2m 앞에 세워 머리부터 발까지 나오게 해 주세요.');
   } else { const c = pc.canvas, cw = 200, ch = Math.round(200 * h / w); if (c.height !== ch || c.width !== cw) { c.width = cw; c.height = ch; } pc.drawImage(vid, 0, 0, cw, ch); if (lm) draw(pc, lm, cw, ch); }
   if (foot) onStep(foot, now);
 }

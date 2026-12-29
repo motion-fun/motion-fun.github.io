@@ -21,7 +21,7 @@ function tag(text, me) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 96; const x = c.getContext('2d');
   x.fillStyle = me ? '#ff4d2e' : '#12303a'; x.beginPath(); x.roundRect(28, 8, 200, 62, 31); x.fill(); if (me) { x.beginPath(); x.moveTo(108, 66); x.lineTo(148, 66); x.lineTo(128, 92); x.fill(); }
   x.fillStyle = '#fff'; x.font = '42px "Black Han Sans",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 128, 42);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(bendy(new THREE.SpriteMaterial({ map: t, depthTest: !me, fog: false }))); s.scale.set(1.5, .56, 1); s.position.y = 3.15; return s;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(bendy(new THREE.SpriteMaterial({ map: t, depthTest: !me, fog: false }))); s.scale.set(.96, .36, 1); s.position.y = 2.95; return s;
 }
 function bib(n) {
   const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 128, 128); x.fillStyle = '#12303a'; x.font = '92px "Black Han Sans",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(n, 64, 70);
@@ -68,7 +68,7 @@ export class Runner {
         ...[[0, 1.35, 0], [-.24, .95, .3], [.24, .95, -.3]].flatMap(([x, k, rz]) => cone(this.head, 3, { k, rx: .3, rz, x, y: .42, z: .08, dy: .45, dz: .14 }))];
     }
     this.hands?.forEach(g => g.quaternion.copy(g.A.u.quaternion).multiply(g.A.l.quaternion).invert());   // 손 불꽃은 팔이 흔들려도 위로 타오릅니다.
-    this.tag.position.y = tier === 3 ? 3.75 : 3.15;
+    this.tag.position.y = tier === 3 ? 3.6 : 2.95;
     this.fire?.forEach((o, n) => {
       o.visible = tier >= o.from; if (!o.visible) return; const s = [1, .72, .42][o.i] * (.8 + tier * .14) * o.k, h = .85 * s * (1 + Math.sin(t * 31 + n * 2.1) * .22);
       o.material.color.set(FIRE[tier - 1][o.i]); o.scale.set(.2 * s, h, .2 * s); o.rotation.set(o.rx, 0, o.rz || 0); o.position.set((o.x || 0) - Math.sin(o.rz || 0) * h * .45, o.y + h * o.dy, o.z + h * o.dz);
