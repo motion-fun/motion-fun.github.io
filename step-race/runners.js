@@ -3,12 +3,12 @@ import * as THREE from './lib/three.module.min.js';
 import { bendy } from './world.js';
 
 export const ANIMALS = [
-  { id: 'dog', kind: '강아지', name: '몽이', fur: '#f0b465', belly: '#fff3dc', ear: '#b97838', shirt: '#ff4d2e' },
-  { id: 'cat', kind: '고양이', name: '치즈', fur: '#ff9d42', belly: '#fff3dc', ear: '#ff9d42', shirt: '#1d7fe0' },
-  { id: 'rabbit', kind: '토끼', name: '토리', fur: '#fbf6f2', belly: '#ffffff', ear: '#fbf6f2', shirt: '#ff6fa3' },
-  { id: 'bear', kind: '곰', name: '웅이', fur: '#9a6238', belly: '#e9c79c', ear: '#9a6238', shirt: '#ffd21f' },
-  { id: 'fox', kind: '여우', name: '여울', fur: '#e8622a', belly: '#fff6ea', ear: '#e8622a', shirt: '#17a673' },
-  { id: 'panda', kind: '판다', name: '두부', fur: '#ffffff', belly: '#ffffff', ear: '#2a2d38', shirt: '#8a5cf0', limb: '#2a2d38' },
+  { id: 'dog', kind: '강아지', name: '강아지', fur: '#f0b465', belly: '#fff3dc', ear: '#b97838', shirt: '#ff4d2e' },
+  { id: 'cat', kind: '고양이', name: '고양이', fur: '#ff9d42', belly: '#fff3dc', ear: '#ff9d42', shirt: '#1d7fe0' },
+  { id: 'rabbit', kind: '토끼', name: '토끼', fur: '#fbf6f2', belly: '#ffffff', ear: '#fbf6f2', shirt: '#ff6fa3' },
+  { id: 'bear', kind: '곰', name: '곰', fur: '#9a6238', belly: '#e9c79c', ear: '#9a6238', shirt: '#ffd21f' },
+  { id: 'fox', kind: '여우', name: '여우', fur: '#e8622a', belly: '#fff6ea', ear: '#e8622a', shirt: '#17a673' },
+  { id: 'panda', kind: '판다', name: '판다', fur: '#ffffff', belly: '#ffffff', ear: '#2a2d38', shirt: '#8a5cf0', limb: '#2a2d38' },
 ];
 const mats = {}, M = c => mats[c] ||= bendy(new THREE.MeshStandardMaterial({ color: c, roughness: .55 }));
 const SPH = new THREE.SphereGeometry(1, 22, 16), CAP = new THREE.CapsuleGeometry(1, 1.6, 6, 12), CON = new THREE.ConeGeometry(1, 1, 14), TOR = new THREE.TorusGeometry(1, .16, 8, 26);
