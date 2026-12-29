@@ -55,8 +55,8 @@ export class Runner {
     else t.add(m(SPH, id === 'panda' ? '#2a2d38' : a.fur, 0, 0, .06, id === 'rabbit' ? .17 : .12));
     this.arms = [-1, 1].map(s => { const u = piv(b, s * .41, .45, 0); u.rotation.z = s * .28; u.add(m(CAP, limb, 0, -.16, 0, .1, .12, .1)); const l = piv(u, 0, -.32, 0); l.add(m(CAP, limb, 0, -.12, 0, .092, .1, .092), m(SPH, a.limb || a.belly, 0, -.3, 0, .12)); return { u, l }; });
     this.legs = [-1, 1].map(s => { const u = piv(b, s * .2, -.22, 0); u.add(m(CAP, limb, 0, -.17, 0, .13, .13, .13)); const l = piv(u, 0, -.38, 0); l.add(m(CAP, limb, 0, -.13, 0, .11, .11, .11), m(SPH, a.shirt, 0, -.34, -.08, .15, .11, .24), m(SPH, '#ffffff', 0, -.41, -.08, .155, .05, .245)); return { u, l }; });
-    const sh = new THREE.Mesh(new THREE.CircleGeometry(.6, 40).rotateX(-Math.PI / 2), bendy(new THREE.MeshBasicMaterial({ color: '#2c2418', transparent: true, opacity: .3, depthWrite: false }))); sh.position.set(.12, .04, 0); this.g.add(sh);
-    this.g.add(this.tag = tag(me ? '나' : a.name, me)); this.tag.renderOrder = me ? 20 : 0; this.cheer = 0; this.run = 0; this.drink = 0;
+    const sh = new THREE.Mesh(new THREE.CircleGeometry(.6, 40).rotateX(-Math.PI / 2), bendy(new THREE.MeshBasicMaterial({ color: '#2c2418', transparent: true, opacity: .3, depthWrite: false }))); sh.position.set(.12, .04, 0); this.g.add(this.shade = sh);
+    this.g.add(this.tag = tag(me ? '나' : a.name, me)); this.tag.renderOrder = me ? 20 : 0; this.cheer = 0; this.run = 0; this.drink = 0; this.fall = 0; this.lean = 0; this.long = this.fly = this.lift = 0; this.tall = false; this.air = false;
     const cup = this.cup = new THREE.Group(); cup.position.set(0, -.36, -.06); cup.add(m(CUP, '#ffffff', 0, 0, 0, 1), m(SPH, '#4fc3f7', 0, .12, 0, .1, .02, .1)); cup.visible = false; this.arms[1].l.add(cup);
   }
   // 콤보 불꽃: 1 발(주황), 2 발과 손(파랑), 3 발과 손과 머리(황금), 4부터 무지개
@@ -68,10 +68,10 @@ export class Runner {
         ...[[0, 1.35, 0], [-.24, .95, .3], [.24, .95, -.3]].flatMap(([x, k, rz]) => cone(this.head, 3, { k, rx: .3, rz, x, y: .42, z: .08, dy: .45, dz: .14 }))];
     }
     this.hands?.forEach(g => g.quaternion.copy(g.A.u.quaternion).multiply(g.A.l.quaternion).invert());   // 손 불꽃은 팔이 흔들려도 위로 타오릅니다.
-    this.tag.position.y = tier >= 3 ? 3.6 : 2.95;
+    this.tag.position.y = (tier >= 3 ? 3.6 : 2.95) + this.lift;
     this.fire?.forEach((o, n) => {
       o.visible = tier >= o.from; if (!o.visible) return; const s = [1, .72, .42][o.i] * (.8 + Math.min(tier, 4) * .14) * o.k, h = .85 * s * (1 + Math.sin(t * 31 + n * 2.1) * .22);
-      if (tier > 3) o.material.color.setHSL((t * .7 + n * .045) % 1, 1, [.52, .66, .9][o.i]); else o.material.color.set(FIRE[tier - 1][o.i]); o.scale.set(.2 * s, h, .2 * s); o.rotation.set(o.rx, 0, o.rz || 0); o.position.set((o.x || 0) - Math.sin(o.rz || 0) * h * .45, o.y + h * o.dy, o.z + h * o.dz);
+      if (tier > 3) o.material.color.setHSL((t * .7 + n * .045) % 1, 1, [.52, .66, .9][o.i]); else o.material.color.set(FIRE[tier - 1][o.i]); o.scale.set(.2 * s, h, .2 * s); o.rotation.set(o.rx, 0, o.rz || 0); o.position.set((o.x || 0) - Math.sin(o.rz || 0) * h * .45, o.y * (o.from === 1 ? 1 + this.long * 1.1 : 1) + h * o.dy, o.z + h * o.dz);
     });
   }
   // 반투명한 '지난 나'로 바꿉니다.
@@ -85,7 +85,13 @@ export class Runner {
     this.arms.forEach((L, i) => { const s = Math.sin(p + i * Math.PI), c = this.cheer; L.u.rotation.x = -s * A * on * (1 - c); L.u.rotation.z = (i ? 1 : -1) * (.28 + c * (2.15 + Math.sin(t * 9) * .15)); L.l.rotation.x = (.9 * on) * (1 - c) + .1; });
     if (this.drink > 0) { this.drink -= dt; const L = this.arms[1], k = Math.min(1, this.drink * 4, (1.8 - this.drink) * 4); L.u.rotation.x += (1.5 - L.u.rotation.x) * k; L.u.rotation.z += (.75 - L.u.rotation.z) * k; L.l.rotation.x += (1.45 - L.l.rotation.x) * k; } this.cup.visible = this.drink > 0;
     const hop = this.cheer * Math.abs(Math.sin(t * 5)) * .3;
-    this.body.position.y = 1.02 + Math.abs(Math.cos(p)) * .13 * on + Math.sin(t * 2.2 + this.g.position.x) * .015 * (1 - on) + hop; this.body.rotation.x = -.16 * r * (1 - this.cheer); this.body.rotation.y = Math.sin(p) * .1 * on;
-    this.head.rotation.x = .1 * r; this.tail.rotation.y = Math.sin(t * 8 + p) * .35;
+    this.body.position.y = 1.02 + Math.abs(Math.cos(p)) * .13 * on + Math.sin(t * 2.2 + this.g.position.x) * .015 * (1 - on) + hop; this.body.rotation.x = (-.16 * r + this.lean) * (1 - this.cheer);
+    // 400콤보: 긴 다리, 500콤보: 공중에 떠서 달리기
+    this.long += ((this.tall ? 1 : 0) - this.long) * Math.min(1, dt * 3.5); this.fly += ((this.air ? 1 : 0) - this.fly) * Math.min(1, dt * 2.5); const f = 1 + this.long * 1.1; this.lift = .79 * (f - 1) + this.fly * (.75 + Math.sin(t * 2.6) * .14);
+    if (this.long > .002 || this.was) { this.was = this.long > .002; this.legs.forEach(({ u, l }) => { const [c] = u.children, [k, s, w] = l.children; c.scale.y = .13 * f; c.position.y = -.17 * f; l.position.y = -.38 * f; k.scale.y = .11 * f; k.position.y = -.13 * f; s.position.y = -.34 * f; w.position.y = -.41 * f; }); }
+    this.body.position.y += this.lift; this.shade.scale.setScalar(1 - this.fly * .3);
+    // 눈길에 미끄러져 엉덩방아
+    if (this.fall > 0) { this.fall -= dt; const k = Math.min(1, (2.3 - this.fall) * 5, Math.max(0, this.fall) * 2.6); this.body.rotation.x += (1.25 - this.body.rotation.x) * k; this.body.position.y += (.46 - this.body.position.y) * k; this.legs.forEach((L, i) => { L.u.rotation.x += (.35 + Math.sin(t * 13 + i * 3) * .45 - L.u.rotation.x) * k; L.l.rotation.x += (-.35 - L.l.rotation.x) * k; }); this.arms.forEach((L, i) => { L.u.rotation.z += ((i ? 1 : -1) * (1.7 + Math.sin(t * 15 + i) * .35) - L.u.rotation.z) * k; }); this.head.rotation.x = -.7 * k; } this.body.rotation.y = Math.sin(p) * .1 * on;
+    if (!(this.fall > 0)) this.head.rotation.x = .1 * r; this.tail.rotation.y = Math.sin(t * 8 + p) * .35;
   }
 }

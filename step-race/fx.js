@@ -23,7 +23,7 @@ export class ComboFx {
   boom(big, tall) { this.waveT = 0; if (big) this.fire.forEach((o, i) => { o.t = -i * .38; const w = tall ? 7 : 20; o.at = [(i % 2 ? 1 : -1) * (.2 + Math.random() * .8) * w, 11 + Math.random() * 6, -36 - Math.random() * 8]; o.material.color.set(RAIN[i]); }); }
   update(tier, t, dt, camX) {
     const a = tier >= 4, b = tier >= 5, hue = k => new THREE.Color().setHSL(((t * .5 + k) % 1 + 1) % 1, 1, .6);
-    this.stars.forEach((o, i) => { o.visible = a; if (!a) return; const q = t * 2.6 + i / 7 * 6.283; o.position.set(Math.cos(q) * 1.02, 1.25 + Math.sin(t * 2 + i * 1.9) * .55, Math.sin(q) * .75); o.rotation.z = t * 3 + i; o.scale.setScalar(1 + Math.sin(t * 7 + i * 2) * .3); });
+    this.stars.forEach((o, i) => { o.visible = a; if (!a) return; const q = t * 2.6 + i / 7 * 6.283; o.position.set(Math.cos(q) * 1.02, 1.25 + (this.lift || 0) + Math.sin(t * 2 + i * 1.9) * .55, Math.sin(q) * .75); o.rotation.z = t * 3 + i; o.scale.setScalar(1 + Math.sin(t * 7 + i * 2) * .3); });
     this.ring.forEach((o, i) => { o.visible = a; if (a) { o.material.color.copy(hue(i * .3)); o.scale.setScalar(1 + Math.sin(t * 6 + i * 1.5) * .09); } });
     this.trail.forEach(o => o.visible = b); this.back.visible = b; if (b) this.wings.forEach((w, i) => { const q = i ? 1 : -1; w.rotation.y = q * (.2 + Math.sin(t * 9) * .42); w.rotation.z = q * Math.sin(t * 9) * .16; });
     this.waveT += dt; const w = this.waveT / .9; this.wave.visible = w < 1; if (w < 1) { this.wave.scale.setScalar(.6 + w * 7); this.wave.material.opacity = (1 - w) * .9; this.wave.material.color.copy(hue(0)); }

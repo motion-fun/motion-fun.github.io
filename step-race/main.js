@@ -2,6 +2,7 @@ import * as THREE from './lib/three.module.min.js';
 import { World, ZONES, TILE } from './world.js';
 import { Runner, ANIMALS } from './runners.js';
 import { StepMeter, SENS } from './steps.js';
+import { Hazards } from './hazards.js';
 import { Friends } from './friends.js';
 import { ComboFx } from './fx.js';
 import { stepKcal } from './calories.js';
@@ -30,7 +31,7 @@ function seg(id, names, key, on) {
 /* ---------- 장면 ---------- */
 const renderer = new THREE.WebGLRenderer({ canvas: $('g'), antialias: true, powerPreference: 'high-performance' });
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(60, 1, .1, 600);
-const DPR = devicePixelRatio || 1, FLOOR = Math.min(DPR, 1.6); let ratio = Math.min(DPR, 2.5), poseGap = 33, W, H, world, crowd, events, fx, friends, ghost = null, racers = [];
+const DPR = devicePixelRatio || 1, FLOOR = Math.min(DPR, 1.6); let ratio = Math.min(DPR, 2.5), poseGap = 33, W, H, world, crowd, events, fx, friends, haz, ghost = null, racers = [];
 function size() { W = innerWidth; H = innerHeight; renderer.setPixelRatio(ratio); renderer.setSize(W, H, false); cam.aspect = W / H; cam.updateProjectionMatrix(); }
 addEventListener('resize', size); size();
 
@@ -41,7 +42,7 @@ function tone(f, d = .12, v = .12, type = 'triangle', at = 0) { if (!ac) return;
 let roar, drip; function cheerSound(m) {
   if (!ac) return;
   if (!roar) { const n = ac.sampleRate * 3, b = ac.createBuffer(1, n, ac.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (.7 + .3 * Math.sin(i / n * Math.PI * 8)); const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = b; s.loop = true; f.type = 'bandpass'; f.frequency.value = 1050; f.Q.value = .9; g.gain.value = 0; s.connect(f).connect(g).connect(ac.destination); const h = ac.createBiquadFilter(), k = ac.createGain(); h.type = 'highpass'; h.frequency.value = 2600; k.gain.value = 0; s.connect(h).connect(k).connect(ac.destination); s.start(); roar = g; drip = k; }
-  roar.gain.setTargetAtTime(m === 'run' || m === 'done' && R.fin < 6 ? Math.min(.1, crowd.near * .0055) : 0, ac.currentTime, .3); drip.gain.setTargetAtTime((m === 'run' ? events.wet : 0) * .05, ac.currentTime, .3);
+  roar.gain.setTargetAtTime(m === 'run' || m === 'done' && R.fin < 6 ? Math.min(.1, crowd.near * .0055) : 0, ac.currentTime, .3); drip.gain.setTargetAtTime((m === 'run' ? Math.max(events.wet, haz.blow * 1.3) : 0) * .05, ac.currentTime, .3);
 }
 const tune = a => a.forEach((f, i) => tone(f, .28, .13, 'triangle', i * .13));
 
@@ -54,7 +55,7 @@ function setup() {
   racers = [me, ...rest].map((a, i) => { const r = new Runner(a, i + 1, !i); Object.assign(r, { d: 0, goal: 0, v: 0, end: 0, base: pace[i - 1], w: Math.random() * 9, x: LANES[i], target: r.phase }); r.g.position.x = r.x; scene.add(r.g); return r; });
   R.len = DISTS[opt.dist][1]; R.t = 0; R.steps = 0; R.maxC = 0; R.rank = 6; combo.reset(); fx.attach(racers[0]); R.kcal = 0; $('kc').textContent = P.on ? '0kcal' : ''; $('combo').hidden = true; const waters = Math.max(2, Math.round(R.len / 400)); $('rn').textContent = '–'; $('total').textContent = 0; world.course(COURSES[opt.course][1], R.len * U); crowd.course(R.len * U, COURSES[opt.course][1] === 4 ? [1, 2, 3].map(i => world.zl * i) : [], waters);
   R.sprints = [...Array(waters)].map((_, i) => R.len * (i + 1.5) / (waters + 1)); R.si = 0; R.sp = null; R.stars = 0; $('sprint').hidden = true; R.path = [0];
-  events.reset([...Array(waters + 1)].map((_, i) => R.len * (i + .2 + Math.random() * .04) / (waters + 1))); friends.reset([...Array(waters + 1)].map((_, i) => R.len * (i + .74 + Math.random() * .04) / (waters + 1))); setGhost();
+  events.reset([...Array(waters + 1)].map((_, i) => R.len * (i + .2 + Math.random() * .04) / (waters + 1))); friends.reset([...Array(waters + 1)].map((_, i) => R.len * (i + .74 + Math.random() * .04) / (waters + 1))); haz.reset([...Array((waters + 1) * 2)].map((_, i) => R.len * ((i >> 1) + (i % 2 ? .62 : .36) + Math.random() * .03) / (waters + 1))); setGhost();
   drawMap();
 }
 /* ---------- 요약 지도 ---------- */
@@ -113,8 +114,8 @@ function onStep(foot, t) {
   if (R.mode !== 'run') return;
   R.steps++; if (P.on && combo.last) R.kcal += stepKcal(t - combo.last, kg()); const n = combo.step(t), up = 1 + Math.min(n, 100) / 180; tone((foot === 'L' ? 196 : 247) * up, .07, .07, 'sine');   // 콤보가 쌓일수록 발소리가 높아집니다.
   const cb = $('combo'); cb.hidden = n < 10; if (n >= 10) { $('cbN').textContent = n; $('cbN').style.color = n >= 200 ? `hsl(${n * 24 % 360} 100% 72%)` : ''; cb.dataset.tier = combo.tier; cb.classList.remove('hit'); void cb.offsetWidth; cb.classList.add('hit'); }
-  if (n === 20 || n === 50 || n % 100 === 0 && n) { big(n + '콤보!' + (n === 200 ? ' 무지개 불꽃' : n === 300 ? ' 날개 활짝' : ''), n >= 200 ? 1.9 : 1.3); tune(n >= 200 ? [659, 880, 1109, 1319, 1760] : [659, 880, 1109]); if (n >= 200) fx.boom(n >= 300, tallView()); }
-  const me = racers[0]; me.goal = R.steps * STRIDE; me.target += Math.PI; if (me.target - me.phase > Math.PI * 2.2) me.phase = me.target - Math.PI * 2.2;
+  if (n === 20 || n === 50 || n % 100 === 0 && n) { big(n + '콤보!' + (n === 200 ? ' 무지개 불꽃' : ({ 300: ' 날개 활짝', 400: ' 다리가 쭉쭉', 500: ' 둥실 떠올라요' })[n] || ''), n >= 200 ? 1.9 : 1.3); tune(n >= 200 ? [659, 880, 1109, 1319, 1760] : [659, 880, 1109]); if (n >= 200) fx.boom(n >= 300, tallView()); }
+  const me = racers[0]; me.goal += STRIDE * haz.push; me.target += Math.PI; if (me.target - me.phase > Math.PI * 2.2) me.phase = me.target - Math.PI * 2.2;
 }
 
 const fmt = s => { const m = Math.floor(s / 60); return (m ? m + '분 ' : '') + (s % 60).toFixed(1) + '초'; };
@@ -172,17 +173,17 @@ function tick(dt, now) {
   if (R.msgT > 0 && (R.msgT -= dt) <= 0) $('big').textContent = '';
   if (m === 'count') { R.count -= dt; const n = Math.ceil(R.count - .6); if (n !== R.last && n <= 3) { R.last = n; if (n > 0) { big(String(n), 1); tone(440, .15, .15); } else { big('출발!', 1); tone(880, .5, .16); show('run'); meter.reset(); } } }
   if (m === 'run') {
-    R.t += dt; const c = meter.cadence(now), v = me.goal >= R.len ? Math.max(STRIDE, c * STRIDE) : (me.goal - me.d) * 2.2, lv = LEVELS[opt.level][1] / 60 * STRIDE; R.maxC = Math.max(R.maxC, meter.times.length > 4 ? c : 0);
+    R.t += dt; const c = meter.cadence(now), v = me.goal >= R.len ? Math.max(STRIDE, c * STRIDE) : (me.goal - me.d) * 2.2 * (me.fall > 0 ? 0 : 1), lv = LEVELS[opt.level][1] / 60 * STRIDE; R.maxC = Math.max(R.maxC, meter.times.length > 4 ? c : 0);
     me.v += (v - me.v) * (1 - Math.exp(-dt * 5)); if (!v && me.v < .05) me.v = 0; me.d = Math.min(me.goal, me.d + me.v * dt);
     for (const r of racers.slice(1)) {
       const gap = r.d - me.d, band = gap > 12 * K ? -Math.min(.3, (gap / K - 12) / 110) : gap < -12 * K ? Math.min(.22, (-gap / K - 12) / 110) : 0;
-      let g = lv * r.base * (1 + band + .09 * Math.sin(R.t * .33 + r.w) + .04 * Math.sin(R.t * .9 + r.w * 2)); if (r.modT > 0) { r.modT -= dt; g *= r.mod; } if (r.end) g = Math.max(0, r.v - dt * 2);
-      r.v += (g - r.v) * (1 - Math.exp(-dt * 1.6)); r.d += r.v * dt; r.phase += r.v / STRIDE * Math.PI * dt * 1.15; if (r.d >= R.len && !r.end) r.end = R.t;
+      let g = lv * haz.push * r.base * (1 + band + .09 * Math.sin(R.t * .33 + r.w) + .04 * Math.sin(R.t * .9 + r.w * 2)); if (r.modT > 0) { r.modT -= dt; g *= r.mod; if (r.mod > 1) r.flame(r.modT > .05 ? 2 : 0, t); } if (r.fall > 0) g = 0; if (r.end) g = Math.max(0, r.v - dt * 2);
+      r.v += (g - r.v) * (1 - Math.exp(-dt * (r.fall > 0 ? 8 : 1.6))); r.d += r.v * dt; r.phase += r.v / STRIDE * Math.PI * dt * 1.15; if (r.d >= R.len && !r.end) r.end = R.t;
     }
     for (const r of racers) while (crowd.water[r.wi || 0] !== undefined && r.d * U >= crowd.water[r.wi || 0]) { r.wi = (r.wi || 0) + 1; r.drink = 1.8; if (r === me) { big('물 한 컵!', 1.4); tone(988, .12, .1, 'sine'); tone(1319, .2, .1, 'sine', .1); } }
     if (R.t >= R.path.length * 2) R.path.push(+me.d.toFixed(1));
     if (ghost) { const g = ghostAt(R.t); ghost.v = dt ? (g - ghost.d) / dt : 0; ghost.d = g; ghost.phase += ghost.v / STRIDE * Math.PI * dt; }
-    if (combo.check(now) >= 10) tone(180, .25, .06); if (combo.n < 10) $('combo').hidden = true; me.flame(combo.tier, t); fx.update(combo.tier, t, dt, cam.position.x);
+    if (combo.check(now) >= 10) tone(180, .25, .06); if (combo.n < 10) $('combo').hidden = true; me.tall = combo.tier >= 6; me.air = combo.tier >= 7; fx.lift = me.lift; me.flame(combo.tier, t); fx.update(combo.tier, t, dt, cam.position.x);
     sprint(dt); const pr = me.phase; me.phase += (me.target - me.phase) * (1 - Math.exp(-dt * 9)); if (!P.on && me.phase < pr) me.phase = pr;
     const rank = 1 + racers.filter(r => r !== me && r.d > me.d).length;
     if (rank !== R.rank && R.t > 2.5) { if (rank < R.rank) { const p = racers.filter(r => r !== me && r.d <= me.d).sort((a, b) => b.d - a.d)[0]; big(rank === 1 ? '1등이에요!' : p ? p.a.name + ' 추월!' : '', 1.5); tune([659, 880]); $('rank').classList.remove('up'); void $('rank').offsetWidth; $('rank').classList.add('up'); } }
@@ -191,11 +192,11 @@ function tick(dt, now) {
     if (P.on) { const bad = now - P.legsAt > 1300; $('pip').classList.toggle('bad', bad); $('warn').hidden = !bad; if (bad) $('warn').firstChild.textContent = P.hint; }
     if (me.d >= R.len) { me.end = R.t; me.d = R.len; finish(me); }
   } else R.zone = undefined;
-  if (m === 'done') { me.flame(0, t); fx.update(0, t, dt, cam.position.x); }
+  if (m === 'done') { me.tall = me.air = false; racers.forEach(r => r.flame(0, t)); fx.update(0, t, dt, cam.position.x); }
   if (m === 'done') { R.fin += dt; me.v *= Math.exp(-dt * 1.5); me.d += me.v * dt; me.phase += me.v / STRIDE * Math.PI * dt; for (const r of racers.slice(1)) { r.v *= Math.exp(-dt * .9); r.d += r.v * dt; r.phase += r.v / STRIDE * Math.PI * dt; } }
   if (m === 'menu' || m === 'ready') { R.demo += dt * 5 * K; racers.forEach((r, i) => { r.v = 5 * K; r.d = R.demo + ([1.6, -.4, 0, -1.4, .3, -2][i] + Math.sin(t * .5 + i) * .5) * K; r.phase += dt * 8.5; }); }
   const base = m === 'menu' || m === 'ready' ? R.demo : me.d;
-  for (const r of racers) { const z = -(r.d - base) * U; r.g.position.z = z; r.g.visible = z < 14 && z > -190; if (r !== me) r.tag.visible = z < 1.5 && z > -45; const run = m === 'count' ? 0 : clamp(r.v / K / 6.5, 0, 1) * (r.v > .15 ? 1 : 0); r.cheer += ((m === 'done' && r === me && R.fin > .8 ? 1 : 0) - r.cheer) * Math.min(1, dt * 5); r.pose(run, t, dt); }
+  for (const r of racers) { const z = -(r.d - base) * U; r.g.position.z = z; r.g.visible = z < 14 && z > -190; if (r !== me) r.tag.visible = z < 1.5 && z > -45; const run = m === 'count' ? 0 : clamp(r.v / K / 6.5, 0, 1) * (r.v > .15 ? 1 : 0); r.cheer += ((m === 'done' && r === me && R.fin > .8 ? 1 : 0) - r.cheer) * Math.min(1, dt * 5); r.lean = haz.lean * run; r.pose(run, t, dt); }
   if (ghost) { const z = -(ghost.d - base) * U; ghost.g.position.z = z; ghost.g.visible = m !== 'done' && z < 14 && z > -190; ghost.pose(clamp(ghost.v / K / 6.5) * (ghost.v > .15 ? 1 : 0), t, dt); }
   if (conf.visible) { let live = false; bits.forEach((b, i) => { b.y -= b.s * dt; if (b.y > 0) live = true; dm.position.set(b.x + Math.sin(t * 2 + i) * .3, Math.max(-5, b.y), b.z); dm.rotation.set(t * 3 + i, t * 2 + b.r, 0); dm.updateMatrix(); conf.setMatrixAt(i, dm.matrix); }); conf.instanceMatrix.needsUpdate = true; conf.visible = live; }
   // 카메라
@@ -204,9 +205,9 @@ function tick(dt, now) {
   if (m === 'menu' || m === 'ready') { pos.set(tall ? 1.9 : 3.4, 2.3, tall ? -11.6 : -9); aim.set(tall ? -.2 : -4.2, tall ? -.9 : 1.3, -1.5); }
   else if (m === 'done') { pos.set(me.x + 1.1, 2.2, tall ? -8.2 : -6); aim.set(me.x + (tall ? 0 : -3), tall ? -.95 : 1.4, 0); }
   else if (m === 'count' && R.count > 2.2) { pos.set(3.6, 2.7, -7.5); aim.set(-.2, 1.2, 0); }
-  else { const q = clamp(me.v / K / 7); pos.set(me.x * .55, 4.1 + far * .1 - q * .25, far + q * .5); aim.set(me.x * .35 + R.pan, 1.5, -7); }
+  else { const q = clamp(me.v / K / 7); pos.set(me.x * .55, 4.1 + far * .1 - q * .25 + me.lift * .3, far + q * .5); aim.set(me.x * .35 + R.pan, 1.5, -7); }
   const k = R.snap ? 1 : 1 - Math.exp(-dt * (m === 'count' ? 3.4 : 4)); if (m !== R.pm && (m === 'menu' || m === 'count' || m === 'done')) R.snap = 1, cam.position.copy(pos), look.copy(aim); R.pm = m; R.snap = 0;
-  cam.position.lerp(pos, k); look.lerp(aim, k); cam.lookAt(look); world.update(Math.max(0, base * U), t, dt, cam); crowd.update(Math.max(0, base * U), t); events.update(base, dt, t, m === 'run', tallView(), cam.position.x, s => big(s, 1.7)); friends.update(base, dt, t, m === 'run', s => big(s, 1.7), helpers); cheerSound(m);
+  cam.position.lerp(pos, k); look.lerp(aim, k); cam.lookAt(look); world.update(Math.max(0, base * U), t, dt, cam); crowd.update(Math.max(0, base * U), t); events.update(base, dt, t, m === 'run', tallView(), cam.position.x, s => big(s, 1.7)); haz.update(base, dt, t, m === 'run', racers, cam.position.x, s => big(s, 1.7)); friends.update(base, dt, t, m === 'run', s => big(s, 1.7), helpers); cheerSound(m);
 }
 function loop(now) {
   const dt = Math.min(.08, (now - prev) / 1000); prev = now;
@@ -277,8 +278,8 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && (R
 
 /* ---------- 시작 ---------- */
 await Promise.race([Promise.all(['가', '1'].map(t => document.fonts.load('40px "Black Han Sans"', t))).catch(() => { }), new Promise(r => setTimeout(r, 2500))]);
-world = new World(scene); crowd = new Crowd(scene); events = new Events(scene, world); fx = new ComboFx(scene); friends = new Friends(scene); setup();
+world = new World(scene); crowd = new Crowd(scene); events = new Events(scene, world); fx = new ComboFx(scene); friends = new Friends(scene); haz = new Hazards(scene, world); setup();
 seg('animal', ANIMALS.map(a => a.kind), 'animal', setup); seg('course', COURSES.map(c => c[0]), 'course', setup); seg('dist', DISTS.map(d => d[0]), 'dist', setup); seg('level', LEVELS.map(l => l[0]), 'level');
 records.sort(); records.connect().then(drawRecs); show('menu'); $('goCam').disabled = $('goTap').disabled = false; $('goCam').textContent = '스텝퍼로 달리기';
-if (location.hash === '#test') window.__t = { R, P, world, events, combo, fx, friends, ghost: () => ghost, big, meter, tick, onStep, startCount, racers: () => racers, render: () => renderer.render(scene, cam), step(n, dt, spm) { let a = performance.now(), i = 0; for (; n--;) { a += dt * 1000; if (spm && a - meter.last > 60000 / spm) onStep(meter.step(i++ % 2 ? 'R' : 'L', a), a); tick(dt, a); } this.render(); } };
+if (location.hash === '#test') window.__t = { R, P, world, events, combo, fx, friends, haz, ghost: () => ghost, big, meter, tick, onStep, startCount, racers: () => racers, render: () => renderer.render(scene, cam), step(n, dt, spm) { let a = performance.now(), i = 0; for (; n--;) { a += dt * 1000; if (spm && a - meter.last > 60000 / spm) onStep(meter.step(i++ % 2 ? 'R' : 'L', a), a); tick(dt, a); } this.render(); } };
 else { requestAnimationFrame(loop); let z = 0; const w = () => { world.warm(z++); if (z < 4) setTimeout(w, 300); }; setTimeout(w, 600); }
