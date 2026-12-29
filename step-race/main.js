@@ -2,6 +2,7 @@ import * as THREE from './lib/three.module.min.js';
 import { World, ZONES, TILE } from './world.js';
 import { Runner, ANIMALS } from './runners.js';
 import { StepMeter, SENS } from './steps.js';
+import { Friends } from './friends.js';
 import { ComboFx } from './fx.js';
 import { stepKcal } from './calories.js';
 import { Combo } from './combo.js';
@@ -10,7 +11,7 @@ import { Crowd } from './crowd.js';
 import { records } from './records.js';
 
 const $ = i => document.getElementById(i), clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
-const STRIDE = 1.5;       // 한 걸음에 나아가는 거리(m)
+const STRIDE = 1;       // 한 걸음에 나아가는 거리(m)
 const K = STRIDE / 2.7, U = 1.6 / K;   // U: 1m를 화면에서 몇 칸으로 그릴지. 보폭이 바뀌어도 화면 속 속도감은 같습니다.
 const COURSES = [['종주', 4], ['들판', 0], ['도심', 1], ['산', 2], ['바다', 3]];
 const DISTS = [['800m', 800], ['1600m', 1600], ['3200m', 3200]];
@@ -29,7 +30,7 @@ function seg(id, names, key, on) {
 /* ---------- 장면 ---------- */
 const renderer = new THREE.WebGLRenderer({ canvas: $('g'), antialias: true, powerPreference: 'high-performance' });
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(60, 1, .1, 600);
-let ratio = Math.min(devicePixelRatio || 1, 1.75), W, H, world, crowd, events, fx, ghost = null, racers = [];
+const DPR = devicePixelRatio || 1, FLOOR = Math.min(DPR, 1.6); let ratio = Math.min(DPR, 2.5), poseGap = 33, W, H, world, crowd, events, fx, friends, ghost = null, racers = [];
 function size() { W = innerWidth; H = innerHeight; renderer.setPixelRatio(ratio); renderer.setSize(W, H, false); cam.aspect = W / H; cam.updateProjectionMatrix(); }
 addEventListener('resize', size); size();
 
@@ -53,7 +54,7 @@ function setup() {
   racers = [me, ...rest].map((a, i) => { const r = new Runner(a, i + 1, !i); Object.assign(r, { d: 0, goal: 0, v: 0, end: 0, base: pace[i - 1], w: Math.random() * 9, x: LANES[i], target: r.phase }); r.g.position.x = r.x; scene.add(r.g); return r; });
   R.len = DISTS[opt.dist][1]; R.t = 0; R.steps = 0; R.maxC = 0; R.rank = 6; combo.reset(); fx.attach(racers[0]); R.kcal = 0; $('kc').textContent = P.on ? '0kcal' : ''; $('combo').hidden = true; const waters = Math.max(2, Math.round(R.len / 400)); $('rn').textContent = '–'; $('total').textContent = 0; world.course(COURSES[opt.course][1], R.len * U); crowd.course(R.len * U, COURSES[opt.course][1] === 4 ? [1, 2, 3].map(i => world.zl * i) : [], waters);
   R.sprints = [...Array(waters)].map((_, i) => R.len * (i + 1.5) / (waters + 1)); R.si = 0; R.sp = null; R.stars = 0; $('sprint').hidden = true; R.path = [0];
-  events.reset([...Array(waters + 1)].map((_, i) => R.len * (i + .2 + Math.random() * .04) / (waters + 1))); setGhost();
+  events.reset([...Array(waters + 1)].map((_, i) => R.len * (i + .2 + Math.random() * .04) / (waters + 1))); friends.reset([...Array(waters + 1)].map((_, i) => R.len * (i + .74 + Math.random() * .04) / (waters + 1))); setGhost();
   drawMap();
 }
 /* ---------- 요약 지도 ---------- */
@@ -70,7 +71,7 @@ function drawMap() {
   $('land').replaceChildren(...R.sprints.map(d => { const [x, y] = way[Math.round(d / R.len * 200)]; return icon(x, y, { d: `M${star}Z`, fill: '#ffc400', stroke: '#12303a', 'stroke-width': 1.2 }); }), ...crowd.water.map(w => { const [x, y] = way[Math.round(w / len * 200)]; return icon(x, y, { d: 'M-1.7-5.2v1.6C-1.7-2.4-3.7-2-3.7 0v6.2q0 1.6 1.6 1.6h4.2q1.6 0 1.6-1.6V0C3.7-2 1.7-2.4 1.7-3.6v-1.6Z', fill: '#4fc3f7', stroke: '#12303a', 'stroke-width': 1.2 }, { d: 'M-2.3-8.2h4.6v2.8h-4.6Z', fill: '#1d7fe0', stroke: '#12303a', 'stroke-width': 1 }, { d: 'M-3.1 1.6h6.2v2.9h-6.2Z', fill: '#ffffff' }); }));
   const GO = { fill: '#ffffff', stroke: '#12303a', 'stroke-width': 1.6, 'stroke-dasharray': '2 1.6' }; if (ghost) { ghost.dot = el('circle', { r: 4.2, ...GO }); ghost.zdot = el('circle', { cy: 138, r: 5, fill: 'none', stroke: '#ffffff', 'stroke-width': 1.8, 'stroke-dasharray': '2.5 1.8' }); }
   $('dots').replaceChildren(...(ghost ? [ghost.dot] : []), ...[...racers].reverse().map(r => r.dot = el('circle', r.me ? { r: 5, fill: r.a.shirt, stroke: '#12303a', 'stroke-width': 2.2 } : { r: 3.6, fill: r.a.shirt, stroke: '#fff', 'stroke-width': 1.2 })));
-  // 아래 띠는 내 앞뒤 30m를 확대한 모습입니다. 오른쪽이 앞이고, 더 먼 선수는 끝에 붙습니다.
+  // 아래 띠는 내 앞뒤 20m를 확대한 모습입니다. 오른쪽이 앞이고, 더 먼 선수는 끝에 붙습니다.
   $('zoom').replaceChildren(...[...racers].reverse().map(r => r.zdot = el('circle', { cy: 138, r: r.me ? 6.5 : 5, fill: r.a.shirt, stroke: '#fff', 'stroke-width': r.me ? 2.5 : 1.2 }))); if (ghost) $('zoom').append(ghost.zdot);
   moveMap();
 }
@@ -78,7 +79,7 @@ function moveMap() {
   (ghost ? [...racers, ghost] : racers).forEach(r => {
     const q = clamp(r.d / R.len) * 200, i = Math.min(199, Math.floor(q)), f = q - i, [x0, y0] = way[i], [x1, y1] = way[i + 1], l = Math.hypot(x1 - x0, y1 - y0) || 1, o = (r.x || 0) * 2.5;
     r.dot.setAttribute('cx', (x0 + (x1 - x0) * f - (y1 - y0) / l * o).toFixed(1)); r.dot.setAttribute('cy', (y0 + (y1 - y0) * f + (x1 - x0) / l * o).toFixed(1));
-    r.zdot.setAttribute('cx', (80 + clamp((r.d - racers[0].d) / 30, -1, 1) * 68).toFixed(1));
+    r.zdot.setAttribute('cx', (80 + clamp((r.d - racers[0].d) / 20, -1, 1) * 68).toFixed(1));
   });
   const me = racers[0], near = racers.slice(1).sort((a, b) => Math.abs(a.d - me.d) - Math.abs(b.d - me.d)), up = near.filter(r => r.d > me.d)[0], r = up || near[0];
   $('left').textContent = Math.max(0, Math.ceil(R.len - me.d)) + 'm 남음'; $('gap').textContent = (up ? '앞 ' : '뒤 ') + r.a.name + ' ' + Math.round(Math.abs(r.d - me.d)) + 'm';
@@ -86,7 +87,7 @@ function moveMap() {
 /* ---------- 지난 나: 같은 코스·거리·방식에서 가장 빨랐던 달리기를 그대로 재생 ---------- */
 function setGhost() {
   if (ghost) scene.remove(ghost.g); ghost = null; if (R.mode === 'menu' || R.mode === 'ready') return;
-  const mode = P.on ? 'cam' : 'tap', b = records.list.filter(r => r.path && r.mode === mode && r.course === COURSES[opt.course][0] && r.dist === R.len).sort((a, b) => a.time - b.time)[0]; if (!b) return;
+  const mode = P.on ? 'cam' : 'tap', b = records.list.filter(r => r.path && r.mode === mode && r.course === COURSES[opt.course][0] && r.dist === R.len && (r.stride || 1.5) === STRIDE).sort((a, b) => a.time - b.time)[0]; if (!b) return;
   ghost = new Runner({ ...(ANIMALS.find(a => a.kind === b.animal) || ANIMALS[0]), name: '지난 나' }, 0, false); ghost.fade(); Object.assign(ghost, { d: 0, v: 0, path: b.path, time: b.time }); ghost.g.position.x = 0; scene.add(ghost.g);
 }
 function ghostAt(t) { const p = ghost.path, i = Math.floor(t / 2); if (t >= ghost.time) return R.len; if (i + 1 >= p.length) { const t0 = (p.length - 1) * 2, a = p.at(-1); return a + (R.len - a) * clamp((t - t0) / Math.max(.1, ghost.time - t0)); } return p[i] + (p[i + 1] - p[i]) * (t / 2 - i); }
@@ -117,6 +118,11 @@ function onStep(foot, t) {
 }
 
 const fmt = s => { const m = Math.floor(s / 60); return (m ? m + '분 ' : '') + (s % 60).toFixed(1) + '초'; };
+// 돌발 친구가 상대 선수의 속도를 바꿀 때 씁니다. 내 거리(한 걸음에 STRIDE m)는 바뀌지 않습니다.
+const rivals = () => racers.slice(1).filter(r => !r.end), helpers = {
+  ahead: () => rivals().filter(r => r.d > racers[0].d).sort((a, b) => a.d - b.d)[0], behind: () => rivals().filter(r => r.d <= racers[0].d).sort((a, b) => b.d - a.d)[0],
+  first: () => rivals().filter(r => r.d > racers[0].d).sort((a, b) => b.d - a.d)[0], slowAll: () => { rivals().forEach(r => { r.mod = .62; r.modT = 4.5; }); return '모두 피하느라 느려져요!'; },
+};
 function finish(me) {
   const hard = LEVELS[opt.level][1]; for (const r of racers) if (!r.end) r.end = R.t + (R.len - r.d) / Math.max(1.5 * K, r.v || hard / 60 * STRIDE);
   const o = [...racers].sort((a, b) => a.end - b.end), rank = o.indexOf(me) + 1; show('done');
@@ -124,11 +130,11 @@ function finish(me) {
   $('resH').textContent = rank === 1 ? '우승했어요!' : rank + '등으로 들어왔어요';
   $('list').replaceChildren(...o.map((r, i) => { const l = document.createElement('li'); if (r === me) l.className = 'me'; for (const [t, x] of [['b', i + 1], ['span', r === me ? '나 (' + r.a.kind + ')' : r.a.name], ['span', f(r.end)]]) { const e = document.createElement(t); e.textContent = x; l.append(e); } return l; }));
   $('stats').replaceChildren(...[[R.steps, '걸음'], [Math.round(R.steps / me.end * 60), '1분 평균'], [Math.round(R.maxC * 60), '1분 최고'], [R.stars + '/' + R.sprints.length, '스퍼트 별'], [combo.max, '최고 콤보'], ...(P.on ? [[Math.round(R.kcal), '추정 kcal']] : [])].map(([n, t]) => { const d = document.createElement('div'), a = document.createElement('div'), s = document.createElement('small'); a.className = 'num'; a.textContent = n; s.textContent = t; d.append(a, s); return d; }));
-  R.cam = P.on; const mode = P.on ? 'cam' : 'tap', course = COURSES[opt.course][0], k = mode + opt.course + '_' + R.len + '_' + STRIDE, same = records.list.filter(r => r.mode === mode && r.course === course && r.dist === R.len).map(r => r.time), old = store.get(k, null), best = same.length || old !== null ? Math.min(...same, old ?? Infinity) : null, nu = best === null || me.end < best; if (nu) store.set(k, me.end);
+  R.cam = P.on; const mode = P.on ? 'cam' : 'tap', course = COURSES[opt.course][0], k = mode + opt.course + '_' + R.len + '_' + STRIDE, same = records.list.filter(r => r.mode === mode && r.course === course && r.dist === R.len && (r.stride || 1.5) === STRIDE).map(r => r.time), old = store.get(k, null), best = same.length || old !== null ? Math.min(...same, old ?? Infinity) : null, nu = best === null || me.end < best; if (nu) store.set(k, me.end);
   $('rec').textContent = (nu ? (best === null ? '첫 기록이에요!' : '최고 기록을 ' + (best - me.end).toFixed(1) + '초 줄였어요!') : '내 최고 기록 ' + f(best));
   const saved = $('saved'), basis = P.on ? ` 칼로리는 체중 ${kg()}kg 기준이에요.` : ''; saved.textContent = '기록을 저장하는 중';
-  const had = records.list.filter(r => r.path && r.mode === mode && r.course === course && r.dist === R.len).map(r => r.time), path = me.end < Math.min(Infinity, ...had) ? { path: R.path } : {};
-  records.add({ ...path, ...(P.on ? { kcal: +R.kcal.toFixed(1) } : {}), stars: R.stars, combo: combo.max, at: Date.now(), course, dist: R.len, level: LEVELS[opt.level][0], rank, time: +me.end.toFixed(1), steps: R.steps, mode, animal: me.a.kind }).then(w => { saved.textContent = { account: '기록을 저장했어요.', device: '기록을 이 기기에 저장했어요.', none: '이 브라우저에서는 기록을 저장할 수 없어요.' }[w] + basis; });
+  const had = records.list.filter(r => r.path && r.mode === mode && r.course === course && r.dist === R.len && (r.stride || 1.5) === STRIDE).map(r => r.time), path = me.end < Math.min(Infinity, ...had) ? { path: R.path } : {};
+  records.add({ ...path, stride: STRIDE, ...(P.on ? { kcal: +R.kcal.toFixed(1) } : {}), stars: R.stars, combo: combo.max, at: Date.now(), course, dist: R.len, level: LEVELS[opt.level][0], rank, time: +me.end.toFixed(1), steps: R.steps, mode, animal: me.a.kind }).then(w => { saved.textContent = { account: '기록을 저장했어요.', device: '기록을 이 기기에 저장했어요.', none: '이 브라우저에서는 기록을 저장할 수 없어요.' }[w] + basis; });
   stopCam();
   tune(rank <= 3 ? [523, 659, 784, 1047] : [392, 494, 587]); R.fin = 0; if (rank <= 3) burst();
 }
@@ -142,10 +148,10 @@ const mk = (t, c, x) => { const e = document.createElement(t); if (c) e.classNam
 function drawRecs() {
   if ($('recs').hidden) return; const L = records.list, sum = (k, a = L) => a.reduce((s, r) => s + (r[k] || 0), 0);
   $('recSum').replaceChildren(...[[L.length, '완주'], [sum('steps').toLocaleString(), '총 걸음'], [(sum('dist') / 1000).toFixed(1) + 'km', '달린 거리'], [Math.round(sum('kcal')).toLocaleString(), '추정 kcal']].map(([n, t]) => { const d = mk('div', '', ''); d.append(mk('div', 'num', n), mk('small', '', t)); return d; }));
-  $('recBest').replaceChildren(...DISTS.map(([n, d]) => { const a = L.filter(r => r.dist === d).map(r => r.time), e = mk('div', '', ''); e.append(mk('b', '', n), mk('span', '', a.length ? fmt(Math.min(...a)) : '기록 없음')); return e; }));
+  $('recBest').replaceChildren(...DISTS.map(([n, d]) => { const a = L.filter(r => r.dist === d && (r.stride || 1.5) === STRIDE).map(r => r.time), e = mk('div', '', ''); e.append(mk('b', '', n), mk('span', '', a.length ? fmt(Math.min(...a)) : '기록 없음')); return e; }));
   $('recList').replaceChildren(...L.map(r => {
     const e = mk('li', '', ''), d = new Date(r.at), w = mk('div', '', ''), x = mk('button', '', '지우기'), p = n => String(n).padStart(2, '0');
-    w.append(mk('strong', '', `${r.course} ${r.dist}m, ${fmt(r.time)}`), mk('small', '', `${d.getMonth() + 1}월 ${d.getDate()}일 ${p(d.getHours())}:${p(d.getMinutes())}, ${r.steps}걸음, ${r.kcal ? `약 ${Math.round(r.kcal)}kcal, ` : ''}${r.level}${r.stars ? `, 별 ${r.stars}개` : ''}${r.combo >= 10 ? `, ${r.combo}콤보` : ''}${r.mode === 'tap' ? ', 버튼' : ''}`));
+    w.append(mk('strong', '', `${r.course} ${r.dist}m, ${fmt(r.time)}`), mk('small', '', `${d.getMonth() + 1}월 ${d.getDate()}일 ${p(d.getHours())}:${p(d.getMinutes())}, ${r.steps}걸음, ${r.kcal ? `약 ${Math.round(r.kcal)}kcal, ` : ''}${r.level}${r.stars ? `, 별 ${r.stars}개` : ''}${r.combo >= 10 ? `, ${r.combo}콤보` : ''}${r.mode === 'tap' ? ', 버튼' : ''}${(r.stride || 1.5) !== STRIDE ? `, 한 걸음 ${r.stride || 1.5}m` : ''}`));
     x.onclick = () => { if (x.dataset.sure) return records.remove(r.id); x.dataset.sure = 1; x.textContent = '정말요?'; setTimeout(() => { delete x.dataset.sure; x.textContent = '지우기'; }, 3000); };
     e.append(mk('b', '', r.rank + '등'), w, x); return e;
   }));
@@ -170,7 +176,7 @@ function tick(dt, now) {
     me.v += (v - me.v) * (1 - Math.exp(-dt * 5)); if (!v && me.v < .05) me.v = 0; me.d = Math.min(me.goal, me.d + me.v * dt);
     for (const r of racers.slice(1)) {
       const gap = r.d - me.d, band = gap > 12 * K ? -Math.min(.3, (gap / K - 12) / 110) : gap < -12 * K ? Math.min(.22, (-gap / K - 12) / 110) : 0;
-      let g = lv * r.base * (1 + band + .09 * Math.sin(R.t * .33 + r.w) + .04 * Math.sin(R.t * .9 + r.w * 2)); if (r.end) g = Math.max(0, r.v - dt * 2);
+      let g = lv * r.base * (1 + band + .09 * Math.sin(R.t * .33 + r.w) + .04 * Math.sin(R.t * .9 + r.w * 2)); if (r.modT > 0) { r.modT -= dt; g *= r.mod; } if (r.end) g = Math.max(0, r.v - dt * 2);
       r.v += (g - r.v) * (1 - Math.exp(-dt * 1.6)); r.d += r.v * dt; r.phase += r.v / STRIDE * Math.PI * dt * 1.15; if (r.d >= R.len && !r.end) r.end = R.t;
     }
     for (const r of racers) while (crowd.water[r.wi || 0] !== undefined && r.d * U >= crowd.water[r.wi || 0]) { r.wi = (r.wi || 0) + 1; r.drink = 1.8; if (r === me) { big('물 한 컵!', 1.4); tone(988, .12, .1, 'sine'); tone(1319, .2, .1, 'sine', .1); } }
@@ -200,13 +206,13 @@ function tick(dt, now) {
   else if (m === 'count' && R.count > 2.2) { pos.set(3.6, 2.7, -7.5); aim.set(-.2, 1.2, 0); }
   else { const q = clamp(me.v / K / 7); pos.set(me.x * .55, 4.1 + far * .1 - q * .25, far + q * .5); aim.set(me.x * .35 + R.pan, 1.5, -7); }
   const k = R.snap ? 1 : 1 - Math.exp(-dt * (m === 'count' ? 3.4 : 4)); if (m !== R.pm && (m === 'menu' || m === 'count' || m === 'done')) R.snap = 1, cam.position.copy(pos), look.copy(aim); R.pm = m; R.snap = 0;
-  cam.position.lerp(pos, k); look.lerp(aim, k); cam.lookAt(look); world.update(Math.max(0, base * U), t, dt, cam); crowd.update(Math.max(0, base * U), t); events.update(base, dt, t, m === 'run', tallView(), cam.position.x, s => big(s, 1.7)); cheerSound(m);
+  cam.position.lerp(pos, k); look.lerp(aim, k); cam.lookAt(look); world.update(Math.max(0, base * U), t, dt, cam); crowd.update(Math.max(0, base * U), t); events.update(base, dt, t, m === 'run', tallView(), cam.position.x, s => big(s, 1.7)); friends.update(base, dt, t, m === 'run', s => big(s, 1.7), helpers); cheerSound(m);
 }
 function loop(now) {
   const dt = Math.min(.08, (now - prev) / 1000); prev = now;
   if (R.mode !== 'ready' || !P.live) { tick(dt, now); renderer.render(scene, cam); }
-  // 느린 기기에서는 해상도를 낮춥니다.
-  slow = slow * .97 + dt * .03; if (slow > .036 && ratio > .8 && R.mode === 'run') { ratio *= .85; slow = .02; size(); }
+  // 느린 기기에서는 먼저 다리 인식 간격을 조금 늘리고, 그래도 느리면 해상도를 선명함이 유지되는 선(FLOOR)까지만 낮춥니다.
+  slow = slow * .98 + dt * .02; if (slow > .042 && R.mode === 'run') { if (P.on && poseGap < 45) { poseGap = 48; slow = .025; } else if (ratio > FLOOR) { ratio = Math.max(FLOOR, ratio * .88); slow = .025; size(); } }
   requestAnimationFrame(loop);
 }
 
@@ -235,7 +241,7 @@ async function startCam() {
   say('다리 인식을 준비하는 중', '처음 한 번은 몇 초 걸려요. 폰을 스텝퍼 앞 1.5~2m에 세워 두세요.');
   try { await loadNet(); } catch { if (id === runId) say('인식 기능을 불러오지 못했어요', '인터넷 연결을 확인하고 처음으로 돌아가 다시 눌러 주세요.'); return; }
   meter.reset();
-  while (id === runId) { const t0 = performance.now(); if (vid.readyState >= 2 && !document.hidden) try { await net.send({ image: vid }); } catch (e) { console.warn(e); } await new Promise(r => setTimeout(r, Math.max(4, 33 - (performance.now() - t0)))); }
+  while (id === runId) { const t0 = performance.now(); if (vid.readyState >= 2 && !document.hidden) try { await net.send({ image: vid }); } catch (e) { console.warn(e); } await new Promise(r => setTimeout(r, Math.max(4, poseGap - (performance.now() - t0)))); }
 }
 const BONES = [[11, 12], [11, 23], [12, 24], [23, 24], [11, 13], [13, 15], [12, 14], [14, 16]], LEGS = [[23, 25], [25, 27], [24, 26], [26, 28]];
 function draw(c, lm, w, h) {
@@ -271,8 +277,8 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && (R
 
 /* ---------- 시작 ---------- */
 await Promise.race([Promise.all(['가', '1'].map(t => document.fonts.load('40px "Black Han Sans"', t))).catch(() => { }), new Promise(r => setTimeout(r, 2500))]);
-world = new World(scene); crowd = new Crowd(scene); events = new Events(scene, world); fx = new ComboFx(scene); setup();
+world = new World(scene); crowd = new Crowd(scene); events = new Events(scene, world); fx = new ComboFx(scene); friends = new Friends(scene); setup();
 seg('animal', ANIMALS.map(a => a.kind), 'animal', setup); seg('course', COURSES.map(c => c[0]), 'course', setup); seg('dist', DISTS.map(d => d[0]), 'dist', setup); seg('level', LEVELS.map(l => l[0]), 'level');
 records.sort(); records.connect().then(drawRecs); show('menu'); $('goCam').disabled = $('goTap').disabled = false; $('goCam').textContent = '스텝퍼로 달리기';
-if (location.hash === '#test') window.__t = { R, P, world, events, combo, fx, ghost: () => ghost, big, meter, tick, onStep, startCount, racers: () => racers, render: () => renderer.render(scene, cam), step(n, dt, spm) { let a = performance.now(), i = 0; for (; n--;) { a += dt * 1000; if (spm && a - meter.last > 60000 / spm) onStep(meter.step(i++ % 2 ? 'R' : 'L', a), a); tick(dt, a); } this.render(); } };
+if (location.hash === '#test') window.__t = { R, P, world, events, combo, fx, friends, ghost: () => ghost, big, meter, tick, onStep, startCount, racers: () => racers, render: () => renderer.render(scene, cam), step(n, dt, spm) { let a = performance.now(), i = 0; for (; n--;) { a += dt * 1000; if (spm && a - meter.last > 60000 / spm) onStep(meter.step(i++ % 2 ? 'R' : 'L', a), a); tick(dt, a); } this.render(); } };
 else { requestAnimationFrame(loop); let z = 0; const w = () => { world.warm(z++); if (z < 4) setTimeout(w, 300); }; setTimeout(w, 600); }

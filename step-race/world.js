@@ -24,11 +24,11 @@ const rnd = (a = 1, b) => { seed = (seed * 16807) % 2147483647; const r = seed /
 const pick = a => a[Math.floor(rnd(a.length))];
 
 export const G = {
-  ball: new THREE.IcosahedronGeometry(1, 2), rock: new THREE.IcosahedronGeometry(1, 0), leaf: new THREE.IcosahedronGeometry(1, 1),
-  cone: new THREE.ConeGeometry(1, 1, 8), cyl: new THREE.CylinderGeometry(1, 1, 1, 8), trunk: new THREE.CylinderGeometry(.65, 1, 1, 7),
-  box: new THREE.BoxGeometry(1, 1, 1), disc: new THREE.CircleGeometry(1, 14).rotateX(-Math.PI / 2), peak: new THREE.ConeGeometry(1, 1, 7, 4),
+  ball: new THREE.IcosahedronGeometry(1, 2), rock: new THREE.IcosahedronGeometry(1, 0), leaf: new THREE.IcosahedronGeometry(1, 1), bush: new THREE.IcosahedronGeometry(1, 3),
+  cone: new THREE.ConeGeometry(1, 1, 16), cyl: new THREE.CylinderGeometry(1, 1, 1, 18), trunk: new THREE.CylinderGeometry(.65, 1, 1, 12),
+  box: new THREE.BoxGeometry(1, 1, 1), disc: new THREE.CircleGeometry(1, 24).rotateX(-Math.PI / 2), peak: new THREE.ConeGeometry(1, 1, 7, 4),
 };
-for (const k in G) { const g = G[k].index ? G[k].toNonIndexed() : G[k]; if (k !== 'ball' && k !== 'disc') g.computeVertexNormals(); G[k] = g; }
+for (const k in G) { const g = G[k].index ? G[k].toNonIndexed() : G[k]; if (k === 'rock' || k === 'peak' || k === 'box') g.computeVertexNormals(); G[k] = g; }
 
 const E = new THREE.Euler(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3(), M4 = new THREE.Matrix4(), N3 = new THREE.Matrix3(), C = new THREE.Color();
 export class Builder {
@@ -99,8 +99,8 @@ function buildTile(zone, variant) {
 
   const tree = (x, y, z, s, cs) => {
     shade(x, y, z, 1.7 * s); b.add(G.trunk, '#8a5a35', x, y + 1.1 * s, z, .28 * s, 2.4 * s, .28 * s);
-    b.add(G.leaf, cs[2], x, y + 2.8 * s, z, 1.55 * s, 1.35 * s, 1.55 * s, 0, rnd(6)); b.add(G.leaf, cs[0], x + .5 * s, y + 3.6 * s, z + .3 * s, 1.15 * s, 1.05 * s, 1.15 * s, 0, rnd(6));
-    b.add(G.leaf, cs[1], x - .45 * s, y + 4.1 * s, z, .95 * s, .9 * s, .95 * s, 0, rnd(6));
+    b.add(G.bush, cs[2], x, y + 2.8 * s, z, 1.55 * s, 1.35 * s, 1.55 * s, 0, rnd(6)); b.add(G.bush, cs[0], x + .5 * s, y + 3.6 * s, z + .3 * s, 1.15 * s, 1.05 * s, 1.15 * s, 0, rnd(6));
+    b.add(G.bush, cs[1], x - .45 * s, y + 4.1 * s, z, .95 * s, .9 * s, .95 * s, 0, rnd(6));
   };
   const pine = (x, y, z, s, snow) => {
     shade(x, y, z, 1.3 * s); b.add(G.trunk, '#76492c', x, y + .6 * s, z, .2 * s, 1.4 * s, .2 * s);
@@ -183,7 +183,7 @@ function textTex(t, bg, fg) {
   const c = document.createElement('canvas'); c.width = 1024; c.height = 160; const x = c.getContext('2d'); x.fillStyle = bg; x.fillRect(0, 0, 1024, 160);
   for (let i = 0; i < 32; i++) for (let j = 0; j < 5; j++) if (i < 5 || i > 26) { x.fillStyle = (i + j) % 2 ? '#fff' : '#12303a'; x.fillRect(i * 32, j * 32, 32, 32); }
   x.fillStyle = fg; x.font = '110px "Black Han Sans",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, 512, 86);
-  const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; return tx;
+  const tx = new THREE.CanvasTexture(c); tx.colorSpace = THREE.SRGBColorSpace; tx.anisotropy = 8; return tx;
 }
 
 export class World {

@@ -11,21 +11,21 @@ export const ANIMALS = [
   { id: 'panda', kind: '판다', name: '판다', fur: '#ffffff', belly: '#ffffff', ear: '#2a2d38', shirt: '#8a5cf0', limb: '#2a2d38' },
 ];
 const mats = {}, M = c => mats[c] ||= bendy(new THREE.MeshStandardMaterial({ color: c, roughness: .55 }));
-const SPH = new THREE.SphereGeometry(1, 22, 16), CAP = new THREE.CapsuleGeometry(1, 1.6, 6, 12), CON = new THREE.ConeGeometry(1, 1, 14), TOR = new THREE.TorusGeometry(1, .16, 8, 26);
+const SPH = new THREE.SphereGeometry(1, 36, 26), CAP = new THREE.CapsuleGeometry(1, 1.6, 10, 22), CON = new THREE.ConeGeometry(1, 1, 24), TOR = new THREE.TorusGeometry(1, .16, 12, 48);
 const m = (g, c, x, y, z, sx, sy = sx, sz = sx) => { const o = new THREE.Mesh(g, M(c)); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.frustumCulled = false; return o; };
 const FIRE = [['#ff4d1f', '#ff9f1c', '#ffe98a'], ['#1d5cff', '#36b6ff', '#e2f8ff'], ['#ffb300', '#ffe14d', '#ffffff']];
 const CUP = new THREE.CylinderGeometry(.13, .1, .26, 12);
 const piv = (p, x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); p.add(g); return g; };
 
 function tag(text, me) {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 96; const x = c.getContext('2d');
+  const c = document.createElement('canvas'); c.width = 768; c.height = 288; const x = c.getContext('2d'); x.scale(3, 3);
   x.fillStyle = me ? '#ff4d2e' : '#12303a'; x.beginPath(); x.roundRect(28, 8, 200, 62, 31); x.fill(); if (me) { x.beginPath(); x.moveTo(108, 66); x.lineTo(148, 66); x.lineTo(128, 92); x.fill(); }
   x.fillStyle = '#fff'; x.font = '42px "Black Han Sans",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 128, 42);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const s = new THREE.Sprite(bendy(new THREE.SpriteMaterial({ map: t, depthTest: !me, fog: false }))); s.scale.set(.96, .36, 1); s.position.y = 2.95; return s;
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const s = new THREE.Sprite(bendy(new THREE.SpriteMaterial({ map: t, depthTest: !me, fog: false }))); s.scale.set(.96, .36, 1); s.position.y = 2.95; return s;
 }
 function bib(n) {
-  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 128, 128); x.fillStyle = '#12303a'; x.font = '92px "Black Han Sans",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(n, 64, 70);
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return bendy(new THREE.MeshLambertMaterial({ map: t }));
+  const c = document.createElement('canvas'); c.width = c.height = 384; const x = c.getContext('2d'); x.scale(3, 3); x.fillStyle = '#fff'; x.fillRect(0, 0, 128, 128); x.fillStyle = '#12303a'; x.font = '92px "Black Han Sans",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(n, 64, 70);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return bendy(new THREE.MeshLambertMaterial({ map: t }));
 }
 
 export class Runner {
@@ -55,7 +55,7 @@ export class Runner {
     else t.add(m(SPH, id === 'panda' ? '#2a2d38' : a.fur, 0, 0, .06, id === 'rabbit' ? .17 : .12));
     this.arms = [-1, 1].map(s => { const u = piv(b, s * .41, .45, 0); u.rotation.z = s * .28; u.add(m(CAP, limb, 0, -.16, 0, .1, .12, .1)); const l = piv(u, 0, -.32, 0); l.add(m(CAP, limb, 0, -.12, 0, .092, .1, .092), m(SPH, a.limb || a.belly, 0, -.3, 0, .12)); return { u, l }; });
     this.legs = [-1, 1].map(s => { const u = piv(b, s * .2, -.22, 0); u.add(m(CAP, limb, 0, -.17, 0, .13, .13, .13)); const l = piv(u, 0, -.38, 0); l.add(m(CAP, limb, 0, -.13, 0, .11, .11, .11), m(SPH, a.shirt, 0, -.34, -.08, .15, .11, .24), m(SPH, '#ffffff', 0, -.41, -.08, .155, .05, .245)); return { u, l }; });
-    const sh = new THREE.Mesh(new THREE.CircleGeometry(.6, 20).rotateX(-Math.PI / 2), bendy(new THREE.MeshBasicMaterial({ color: '#2c2418', transparent: true, opacity: .3, depthWrite: false }))); sh.position.set(.12, .04, 0); this.g.add(sh);
+    const sh = new THREE.Mesh(new THREE.CircleGeometry(.6, 40).rotateX(-Math.PI / 2), bendy(new THREE.MeshBasicMaterial({ color: '#2c2418', transparent: true, opacity: .3, depthWrite: false }))); sh.position.set(.12, .04, 0); this.g.add(sh);
     this.g.add(this.tag = tag(me ? '나' : a.name, me)); this.tag.renderOrder = me ? 20 : 0; this.cheer = 0; this.run = 0; this.drink = 0;
     const cup = this.cup = new THREE.Group(); cup.position.set(0, -.36, -.06); cup.add(m(CUP, '#ffffff', 0, 0, 0, 1), m(SPH, '#4fc3f7', 0, .12, 0, .1, .02, .1)); cup.visible = false; this.arms[1].l.add(cup);
   }
