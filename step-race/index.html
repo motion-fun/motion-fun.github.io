@@ -29,14 +29,15 @@ h1,h2,.num{font-family:var(--d);font-weight:400;line-height:1.05;margin:0}
 <style>
 .panel{position:fixed;z-index:5;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));margin:auto;max-width:420px;padding:16px 12px 10px;max-height:calc(100% - 24px - env(safe-area-inset-top));overflow-y:auto}
 #title{position:fixed;z-index:4;top:calc(14px + env(safe-area-inset-top));left:14px;color:#fff;pointer-events:none}
-#title h1{font-size:clamp(30px,8vw,52px);text-shadow:0 3px 0 #12303a66}
-#title p{margin:4px 0 0;font-weight:600;font-size:14px;text-shadow:0 1px 4px #12303acc}
+#title h1{font-size:clamp(24px,6.4vw,42px);text-shadow:0 3px 0 #12303a66}
+#title p{margin:3px 0 0;font-weight:600;font-size:12.5px;text-shadow:0 1px 4px #12303acc}
 .row{display:flex;gap:6px;align-items:center;margin-bottom:5px}
 .row>b{flex:0 0 30px;font-weight:600;font-size:13px}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;flex:1}
 .seg button{background:#e8f3f6;border-radius:7px;font-size:13.5px;padding:2px 0;min-height:38px}
 .seg button[aria-pressed=true]{background:var(--ink);color:#fff}
-#menu .go{margin:3px 0 6px}.three{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.three .sub{font-size:13.5px;padding:0 4px}
+#menu{padding:13px 10px 8px;max-width:380px}#menu .row{margin-bottom:4px}#menu .row>b{flex-basis:27px;font-size:12px}
+#menu .seg{gap:3px}#menu .seg button{font-size:12px;min-height:32px;border-radius:6px}#menu .go{margin:2px 0 5px;min-height:40px;font-size:16px}#menu .sub{min-height:34px;font-size:12px}.three{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.three .sub{font-size:13.5px;padding:0 4px}
 @media (min-width:760px){.panel{left:auto;right:4vw;margin:0;width:380px;bottom:4vh}#title{left:4vw;top:6vh}}
 @media (max-height:560px){.panel{left:auto;right:12px;margin:0;width:min(360px,50vw)}.row{margin-bottom:4px}#title h1{font-size:30px}#title p{max-width:32vw}}
 </style>
@@ -109,16 +110,17 @@ h1,h2,.num{font-family:var(--d);font-weight:400;line-height:1.05;margin:0}
 </section>
 
 <style>
-#res h2{font-size:24px;margin-bottom:6px}
+#res{padding:13px 10px 8px;max-width:380px}#res .end{display:grid;grid-template-columns:1.5fr 1fr;gap:6px}#res .go{min-height:40px;font-size:15px}#res .sub{min-height:40px;font-size:13px}
+#res h2{font-size:18px;margin-bottom:4px}
 #res ol{list-style:none;margin:0 0 7px;padding:0}
-#res li{display:grid;grid-template-columns:44px 1fr auto;align-items:center;padding:2px 9px;border-radius:7px;font-weight:600;font-size:14px}
-#res li b{font:400 16px var(--d)}#res li.me{background:var(--sun)}
+#res li{display:grid;grid-template-columns:44px 1fr auto;align-items:center;padding:1px 8px;border-radius:6px;font-weight:600;font-size:12.5px}
+#res li b{font:400 13.5px var(--d)}#res li.me{background:var(--sun)}
 #stats,#recSum{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center;margin-bottom:10px}
-#stats{grid-template-columns:repeat(6,auto)!important;gap:3px!important}#recSum{grid-template-columns:repeat(4,1fr)!important}#stats .num,#recSum .num{font-size:20px}#recSum small{font-size:14px}#stats small{font-size:12px;white-space:nowrap}#rec{margin:0;text-align:center;font-weight:600;font-size:14px}#saved{margin:0 0 6px;text-align:center;font-size:13px}
+#stats{grid-template-columns:repeat(6,auto)!important;gap:3px!important}#recSum{grid-template-columns:repeat(4,1fr)!important}#stats .num{font-size:16px}#recSum .num{font-size:20px}#recSum small{font-size:14px}#stats small{font-size:11px;white-space:nowrap}#rec{margin:0;text-align:center;font-weight:600;font-size:12.5px}#saved{margin:0 0 6px;text-align:center;font-size:11.5px}
 </style>
 <section id="res" class="panel bib" hidden>
   <h2 id="resH"></h2><ol id="list"></ol><div id="stats"></div><p id="rec"></p><p id="saved" role="status"></p>
-  <button class="go" id="again">다시 달리기</button><button class="sub" id="home" style="margin-top:6px">처음으로</button>
+  <div class="end"><button class="go" id="again">다시 달리기</button><button class="sub" id="home">처음으로</button></div>
 </section>
 <style>
 #recs{display:flex;flex-direction:column}#recs h2{font-size:24px;margin-bottom:8px}
