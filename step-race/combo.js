@@ -1,5 +1,5 @@
 // 콤보: 비슷한 박자로 계속 밟으면 쌓입니다. 카메라가 한 걸음 놓친 정도는 봐줍니다.
-export const TIERS = [[100, 3], [50, 2], [20, 1]];
+export const TIERS = [[300, 5], [200, 4], [100, 3], [50, 2], [20, 1]];
 export class Combo {
   constructor() { this.reset(); }
   reset() { this.n = 0; this.max = 0; this.last = 0; this.avg = 0; this.miss = 0; }

@@ -79,7 +79,7 @@ h1,h2,.num{font-family:var(--d);font-weight:400;line-height:1.05;margin:0}
 #rank.up{animation:pop .5s}@keyframes pop{40%{transform:scale(1.18) rotate(-4deg)}}
 #quit{position:absolute;top:calc(8px + env(safe-area-inset-top));right:8px;width:44px;height:34px;min-height:34px;pointer-events:auto;background:#ffffffd9;border-radius:9px;font:400 13px var(--d)}
 #beat{position:absolute;left:12px;bottom:calc(12px + env(safe-area-inset-bottom));background:var(--ink);color:#fff;border-radius:9px;padding:6px 11px;white-space:nowrap}
-#beat .num{display:inline;font-size:26px}#beat small{font-size:13px;margin-left:4px}
+#beat .num{display:inline;font-size:26px}#beat small{font-size:13px;margin-left:4px}#kc{color:var(--sun);font-weight:600}#kc:not(:empty){margin-left:9px!important}
 #pip{position:absolute;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));width:min(22vw,120px);border-radius:9px;overflow:hidden;border:3px solid #fff;background:#0b2028}
 #pip canvas{display:block;width:100%;transform:scaleX(-1)}#pip.bad{border-color:var(--red)}
 #warn{position:absolute;left:10px;right:calc(min(22vw,120px) + 22px);bottom:calc(56px + env(safe-area-inset-bottom));text-align:center}#warn span{display:inline-block;background:var(--red);color:#fff;font:400 16px/1.25 var(--d);padding:6px 12px;border-radius:9px}
@@ -103,7 +103,7 @@ h1,h2,.num{font-family:var(--d);font-weight:400;line-height:1.05;margin:0}
   <div id="big" role="status"></div><div id="warn" hidden><span></span></div>
   <div id="combo" hidden><span id="cbN"></span>콤보</div>
   <div id="sprint" hidden><div><span id="spN"></span><span id="spT"></span></div><i><b id="spB"></b></i></div>
-  <div id="beat"><div class="num" id="total">0</div><small>총 걸음 수</small></div>
+  <div id="beat"><div class="num" id="total">0</div><small>총 걸음 수</small><small id="kc"></small></div>
   <div id="pip"><canvas id="pc"></canvas></div>
   <div id="pads" hidden><button id="pl">왼발</button><button id="pr">오른발</button></div>
 </section>
@@ -114,7 +114,7 @@ h1,h2,.num{font-family:var(--d);font-weight:400;line-height:1.05;margin:0}
 #res li{display:grid;grid-template-columns:44px 1fr auto;align-items:center;padding:2px 9px;border-radius:7px;font-weight:600;font-size:14px}
 #res li b{font:400 16px var(--d)}#res li.me{background:var(--sun)}
 #stats,#recSum{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center;margin-bottom:10px}
-#stats{grid-template-columns:repeat(5,auto)!important}#stats .num,#recSum .num{font-size:20px}#recSum small{font-size:14px}#stats small{font-size:13px;white-space:nowrap}#rec{margin:0;text-align:center;font-weight:600;font-size:14px}#saved{margin:0 0 6px;text-align:center;font-size:13px}
+#stats{grid-template-columns:repeat(6,auto)!important;gap:3px!important}#recSum{grid-template-columns:repeat(4,1fr)!important}#stats .num,#recSum .num{font-size:20px}#recSum small{font-size:14px}#stats small{font-size:12px;white-space:nowrap}#rec{margin:0;text-align:center;font-weight:600;font-size:14px}#saved{margin:0 0 6px;text-align:center;font-size:13px}
 </style>
 <section id="res" class="panel bib" hidden>
   <h2 id="resH"></h2><ol id="list"></ol><div id="stats"></div><p id="rec"></p><p id="saved" role="status"></p>
@@ -127,10 +127,11 @@ h1,h2,.num{font-family:var(--d);font-weight:400;line-height:1.05;margin:0}
 #recList{list-style:none;margin:0;padding:0;overflow-y:auto;max-height:38vh;touch-action:pan-y}
 #recList li{display:grid;grid-template-columns:42px 1fr auto;gap:6px;align-items:center;padding:7px 0;border-top:1px solid #d5e3e8}
 #recList b{font:400 21px var(--d)}#recList strong{display:block;font-weight:600;line-height:1.3}#recList small{font-size:13px}#recList button{font-size:14px;padding:0 8px;background:#e8f3f6;border-radius:8px}
-#recNone{text-align:center;margin:14px 0}#recWhere{font-size:14px;margin:8px 0;text-align:center}
+#kgRow{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;margin-top:8px}#kgRow small{font-weight:400;font-size:12.5px;line-height:1.3}#kg{width:64px;height:40px;font:600 16px inherit;font-family:inherit;text-align:center;border:1.5px solid #b9ccd3;border-radius:8px;background:#fff;color:var(--ink)}#recNone{text-align:center;margin:14px 0}#recWhere{font-size:14px;margin:8px 0;text-align:center}
 </style>
 <section id="recs" class="panel bib" hidden>
   <h2>내 기록</h2><div id="recSum"></div><div id="recBest"></div><ul id="recList"></ul><p id="recNone">아직 기록이 없어요. 한 경기를 끝까지 달리면 여기에 쌓여요.</p>
+  <label id="kgRow">체중 <input id="kg" type="number" inputmode="numeric" min="25" max="200" step="1"> kg <small>칼로리 계산에만 쓰고 이 기기에만 저장해요</small></label>
   <p id="recWhere"></p><button class="go" id="recBack">처음으로</button>
 </section>
 <style>
@@ -154,11 +155,11 @@ h1,h2,.num{font-family:var(--d);font-weight:400;line-height:1.05;margin:0}
   <h3>화면 보기</h3>
   <ul><li>왼쪽 위 지도에 선수들의 위치가 나와요. 테두리가 진한 점이 나고, 길 위의 물병은 급수대, 별표는 스퍼트 구간이에요.</li><li>지도 아래 띠는 내 앞뒤 30m를 확대한 거예요. 오른쪽이 앞이에요.</li><li>왼쪽 아래 숫자는 이번 경기의 총 걸음 수예요.</li></ul>
   <h3>더 재미있게</h3>
-  <ul><li>스퍼트가 뜨면 10초 동안 내 평균보다 조금 빨리 밟아요. 목표를 채우면 별을 받아요.</li><li>비슷한 박자로 계속 밟으면 콤보가 쌓여요. 20콤보에는 발에서 주황 불꽃, 50콤보에는 손까지 파란 불꽃, 100콤보에는 머리까지 황금 불꽃이 나와요.</li><li>같은 코스와 거리를 다시 달리면 가장 빨랐던 "지난 나"가 반투명하게 함께 달려요. 등수에는 들어가지 않아요.</li><li>달리다 보면 소나기, 무지개, 노을, 동물 떼를 만나요.</li></ul>
+  <ul><li>스퍼트가 뜨면 10초 동안 내 평균보다 조금 빨리 밟아요. 목표를 채우면 별을 받아요.</li><li>비슷한 박자로 계속 밟으면 콤보가 쌓여요. 20콤보에는 발에서 주황 불꽃, 50콤보에는 손까지 파란 불꽃, 100콤보에는 머리까지 황금 불꽃이 나와요. 200콤보에는 무지개 불꽃과 별, 300콤보에는 날개와 무지개 길, 폭죽이 나와요.</li><li>같은 코스와 거리를 다시 달리면 가장 빨랐던 "지난 나"가 반투명하게 함께 달려요. 등수에는 들어가지 않아요.</li><li>달리다 보면 소나기, 무지개, 노을, 동물 떼를 만나요.</li></ul>
   <h3>잘 안 될 때</h3>
   <ul><li>카메라를 켰을 경우, 출발 전 카메라 화면 맨 아래의 "민감도" 버튼으로 조절해요. 걸음이 덜 세지면 높음, 저절로 세지면 낮음으로 바꿔요.</li><li>다리가 안 보인다고 나오면 폰을 조금 뒤로 옮겨요.</li><li>카메라를 못 쓰면 "카메라 없이"를 누르고 왼발, 오른발 버튼을 번갈아 눌러요.</li></ul>
   <h3>기록과 카메라</h3>
-  <ul><li>끝까지 달린 경기만 "내 기록"에 저장돼요.</li><li>카메라 영상은 이 기기 안에서만 읽고, 저장하거나 보내지 않아요.</li><li>어지럽거나 무릎이 아프면 바로 멈추고 쉬어 주세요.</li></ul>
+  <ul><li>끝까지 달린 경기만 "내 기록"에 저장돼요.</li><li>칼로리는 카메라로 달릴 때만 나와요. 체중과 걸음 빠르기로 어림한 값이고, 체중은 "내 기록"에서 바꿔요.</li><li>카메라 영상은 이 기기 안에서만 읽고, 저장하거나 보내지 않아요.</li><li>어지럽거나 무릎이 아프면 바로 멈추고 쉬어 주세요.</li></ul>
   <button class="go" id="helpBack">확인했어요</button>
 </section>
 <script src="pose/pose.js" defer></script>

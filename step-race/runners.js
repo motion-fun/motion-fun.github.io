@@ -59,7 +59,7 @@ export class Runner {
     this.g.add(this.tag = tag(me ? '나' : a.name, me)); this.tag.renderOrder = me ? 20 : 0; this.cheer = 0; this.run = 0; this.drink = 0;
     const cup = this.cup = new THREE.Group(); cup.position.set(0, -.36, -.06); cup.add(m(CUP, '#ffffff', 0, 0, 0, 1), m(SPH, '#4fc3f7', 0, .12, 0, .1, .02, .1)); cup.visible = false; this.arms[1].l.add(cup);
   }
-  // 콤보 불꽃: 1 발(주황), 2 발과 손(파랑), 3 발과 손과 머리(황금)
+  // 콤보 불꽃: 1 발(주황), 2 발과 손(파랑), 3 발과 손과 머리(황금), 4부터 무지개
   flame(tier, t) {
     if (tier && !this.fire) {
       const cone = (p, from, o) => [0, 1, 2].map(i => { const f = new THREE.Mesh(CON, bendy(new THREE.MeshBasicMaterial({ transparent: true, opacity: .85, depthWrite: false }))); f.frustumCulled = false; f.renderOrder = 5 + i; p.add(f); return Object.assign(f, { i, from }, o); });
@@ -68,10 +68,10 @@ export class Runner {
         ...[[0, 1.35, 0], [-.24, .95, .3], [.24, .95, -.3]].flatMap(([x, k, rz]) => cone(this.head, 3, { k, rx: .3, rz, x, y: .42, z: .08, dy: .45, dz: .14 }))];
     }
     this.hands?.forEach(g => g.quaternion.copy(g.A.u.quaternion).multiply(g.A.l.quaternion).invert());   // 손 불꽃은 팔이 흔들려도 위로 타오릅니다.
-    this.tag.position.y = tier === 3 ? 3.6 : 2.95;
+    this.tag.position.y = tier >= 3 ? 3.6 : 2.95;
     this.fire?.forEach((o, n) => {
-      o.visible = tier >= o.from; if (!o.visible) return; const s = [1, .72, .42][o.i] * (.8 + tier * .14) * o.k, h = .85 * s * (1 + Math.sin(t * 31 + n * 2.1) * .22);
-      o.material.color.set(FIRE[tier - 1][o.i]); o.scale.set(.2 * s, h, .2 * s); o.rotation.set(o.rx, 0, o.rz || 0); o.position.set((o.x || 0) - Math.sin(o.rz || 0) * h * .45, o.y + h * o.dy, o.z + h * o.dz);
+      o.visible = tier >= o.from; if (!o.visible) return; const s = [1, .72, .42][o.i] * (.8 + Math.min(tier, 4) * .14) * o.k, h = .85 * s * (1 + Math.sin(t * 31 + n * 2.1) * .22);
+      if (tier > 3) o.material.color.setHSL((t * .7 + n * .045) % 1, 1, [.52, .66, .9][o.i]); else o.material.color.set(FIRE[tier - 1][o.i]); o.scale.set(.2 * s, h, .2 * s); o.rotation.set(o.rx, 0, o.rz || 0); o.position.set((o.x || 0) - Math.sin(o.rz || 0) * h * .45, o.y + h * o.dy, o.z + h * o.dz);
     });
   }
   // 반투명한 '지난 나'로 바꿉니다.
