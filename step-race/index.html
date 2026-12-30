@@ -87,6 +87,9 @@ h1,h2,.num{font-family:var(--d);font-weight:400;line-height:1.05;margin:0}
 #combo{position:absolute;top:calc(74px + env(safe-area-inset-top));left:132px;color:#fff;font:400 14px/1 var(--d);text-shadow:0 2px 0 #12303a,0 0 10px #12303a80;white-space:nowrap}
 #combo span{font-size:27px;margin-right:3px}#combo[data-tier="1"] span{color:#ffb03a}#combo[data-tier="2"] span{color:#8fe0ff}#combo[data-tier="3"] span{color:#ffe14d}
 #combo.hit span{display:inline-block;animation:hit .16s}@keyframes hit{from{transform:scale(1.28)}}
+#item{position:absolute;top:calc(48px + env(safe-area-inset-top));right:8px;width:64px;min-height:0;padding:4px 2px 5px;pointer-events:auto;background:#ffffffd9;border-radius:9px;text-align:center;opacity:.55;font-size:11px;line-height:1.2;white-space:nowrap}
+#item div{display:flex;align-items:center;justify-content:center;gap:1px;font:400 15px var(--d)}#item svg{width:28px;height:28px}#item .st{width:15px;height:15px}
+#item[data-on="1"]{opacity:1;background:var(--sun);animation:nod 1.1s infinite}#item.one{outline:3px solid #fff}@keyframes nod{50%{transform:scale(1.07)}}
 #sprint{position:absolute;left:12px;right:calc(min(22vw,120px) + 24px);bottom:calc(84px + env(safe-area-inset-bottom));background:var(--sun);border-radius:9px;padding:5px 10px 8px;box-shadow:0 3px 0 #12303a2e}
 #sprint div{display:flex;justify-content:space-between;align-items:baseline;font:400 15px var(--d)}#sprint i{display:block;height:8px;margin-top:3px;border-radius:7px;background:#12303a33;overflow:hidden}#sprint b{display:block;height:100%;width:0;background:var(--red);transition:width .15s}
 #big{position:absolute;left:0;right:0;top:calc(164px + env(safe-area-inset-top));text-align:center;color:#fff;font:400 clamp(23px,6.2vw,40px)/1.1 var(--d);text-shadow:0 2px 0 #12303a,0 0 12px #12303a88;padding:0 12px}
@@ -102,6 +105,7 @@ h1,h2,.num{font-family:var(--d);font-weight:400;line-height:1.05;margin:0}
     <g id="land"></g><g fill="#12303a"><path d="M137 11h3v18h-3z"/><path d="M140 11h12v9h-12z" fill="#ff4d2e"/></g><g id="dots"></g><rect x="4" y="130" width="152" height="16" rx="8" fill="#12303a"/><g id="zoom"></g></svg>
     <div id="left"></div><div id="gap"></div></div><button id="quit">그만</button>
   <div id="big" role="status"></div><div id="warn" hidden><span></span></div>
+  <button id="item"><div><svg class="st" viewBox="0 0 20 20"><path d="m10 1 2.700 5.900 6.300.7-4.700 4.300 1.300 6.300L10 15l-5.600 3.200 1.300-6.300L1 7.600l6.300-.7z" fill="#ff4d2e"/></svg><span id="itN">0</span><svg id="itI" viewBox="0 0 36 36"></svg></div><span id="itT"></span></button>
   <div id="combo" hidden><span id="cbN"></span>콤보</div>
   <div id="sprint" hidden><div><span id="spN"></span><span id="spT"></span></div><i><b id="spB"></b></i></div>
   <div id="beat"><div class="num" id="total">0</div><small>총 걸음 수</small><small id="kc"></small></div>
@@ -157,7 +161,7 @@ h1,h2,.num{font-family:var(--d);font-weight:400;line-height:1.05;margin:0}
   <h3>화면 보기</h3>
   <ul><li>왼쪽 위 지도에 선수들의 위치가 나와요. 테두리가 진한 점이 나고, 길 위의 물병은 급수대, 별표는 스퍼트 구간이에요.</li><li>지도 아래 띠는 내 앞뒤 20m를 확대한 거예요. 오른쪽이 앞이에요.</li><li>왼쪽 아래 숫자는 이번 경기의 총 걸음 수예요.</li></ul>
   <h3>더 재미있게</h3>
-  <ul><li>스퍼트가 뜨면 10초 동안 내 평균보다 조금 빨리 밟아요. 목표를 채우면 별을 받아요.</li><li>비슷한 박자로 계속 밟으면 콤보가 쌓여요. 20콤보에는 발에서 주황 불꽃, 50콤보에는 손까지 파란 불꽃, 100콤보에는 머리까지 황금 불꽃이 나와요. 200콤보에는 무지개 불꽃과 별, 300콤보에는 날개와 무지개 길, 폭죽이 나오고, 400콤보에는 다리가 길어지고, 500콤보에는 공중에 떠서 달려요.</li><li>같은 코스와 거리를 다시 달리면 가장 빨랐던 "지난 나"가 반투명하게 함께 달려요. 등수에는 들어가지 않아요.</li><li>달리다 보면 소나기, 무지개, 노을, 동물 떼를 만나요.</li><li>돌발 친구 뭉게, 떼구르, 별콩, 달달이가 나타나면 상대 선수가 느려지거나 빨라져요.</li><li>눈이 오면 모두 미끄러져요. 앞바람에는 한 걸음에 0.7m, 뒷바람에는 1.3m씩 나아가요. 상대도 똑같아요.</li></ul>
+  <ul><li>스퍼트가 뜨면 10초 동안 내 평균보다 조금 빨리 밟아요. 목표를 채우면 별을 받아요.</li><li>비슷한 박자로 계속 밟으면 콤보가 쌓여요. 20콤보에는 발에서 주황 불꽃, 50콤보에는 손까지 파란 불꽃, 100콤보에는 머리까지 황금 불꽃이 나와요. 200콤보에는 무지개 불꽃과 별, 300콤보에는 날개와 무지개 길, 폭죽이 나오고, 400콤보에는 다리가 길어지고, 500콤보에는 공중에 떠서 달려요.</li><li>같은 코스와 거리를 다시 달리면 가장 빨랐던 "지난 나"가 반투명하게 함께 달려요. 등수에는 들어가지 않아요.</li><li>달리다 보면 소나기, 무지개, 노을, 동물 떼를 만나요.</li><li>스퍼트로 모은 별 하나를 쓰면 돌발 친구 뭉게, 떼구르, 달달이가 나와 상대를 느리게 해요. 카메라로 할 때는 가슴 앞에서 박수를 두 번 치고, 아니면 오른쪽 위 별 버튼을 눌러요. 남은 별은 경기가 끝나면 사라져요.</li><li>눈이 오면 모두 미끄러져요. 앞바람에는 한 걸음에 0.7m, 뒷바람에는 1.3m씩 나아가요. 상대도 똑같아요.</li></ul>
   <h3>잘 안 될 때</h3>
   <ul><li>카메라를 켰을 경우, 출발 전 카메라 화면 맨 아래의 "민감도" 버튼으로 조절해요. 걸음이 덜 세지면 높음, 저절로 세지면 낮음으로 바꿔요.</li><li>다리가 안 보인다고 나오면 폰을 조금 뒤로 옮겨요.</li><li>카메라를 못 쓰면 "카메라 없이"를 누르고 왼발, 오른발 버튼을 번갈아 눌러요.</li></ul>
   <h3>기록과 카메라</h3>

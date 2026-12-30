@@ -36,7 +36,7 @@ export class Hazards {
   update(d, dt, clock, run, racers, camX, say) {
     if (run && this.next < this.plan.length && d >= this.plan[this.next].d) {
       this.k = this.plan[this.next++].k; this.t = 0; this.fell = false;
-      if (this.k === 'dash') { const c = racers.slice(1).filter(r => !r.end), r = c[Math.floor(Math.random() * c.length)]; if (r) { r.mod = 1.65; r.modT = 6; say(ga(r.a.name) + ' 번개처럼 빨라져요!'); } }
+      if (this.k === 'dash') { const c = racers.slice(1).filter(r => !r.end), r = c[Math.floor(Math.random() * c.length)]; if (r) { r.mod = 1.65; r.modT = 6; say(ga(r.a.name) + ' 빨라져요!'); } }
       else say({ snow: '눈이 와요, 조심!', head: '앞바람! 느려져요', tail: '뒷바람! 빨라져요' }[this.k]);
     }
     this.t += dt; const t = this.t, k = this.k, s = k === 'snow' ? ramp(t, 1.2, 12, 3) : 0, w = k === 'head' || k === 'tail' ? ramp(t, .8, 9, 1.2) : 0, dir = k === 'tail' ? -1 : 1;

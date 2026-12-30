@@ -3,7 +3,8 @@ import { World, ZONES, TILE } from './world.js';
 import { Runner, ANIMALS } from './runners.js';
 import { StepMeter, SENS } from './steps.js';
 import { Hazards } from './hazards.js';
-import { Friends } from './friends.js';
+import { ClapMeter } from './clap.js';
+import { Friends, FRIENDS } from './friends.js';
 import { ComboFx } from './fx.js';
 import { stepKcal } from './calories.js';
 import { Combo } from './combo.js';
@@ -47,15 +48,15 @@ let roar, drip; function cheerSound(m) {
 const tune = a => a.forEach((f, i) => tone(f, .28, .13, 'triangle', i * .13));
 
 /* ---------- 경기 상태 ---------- */
-const meter = new StepMeter(SENS[opt.sens]), combo = new Combo();
+const meter = new StepMeter(SENS[opt.sens]), combo = new Combo(), clap = new ClapMeter();
 const R = { mode: 'menu', t: 0, len: 300, steps: 0, maxC: 0, rank: 6, msgT: 0, count: 0, demo: 0 };
 function setup() {
   racers.forEach(r => scene.remove(r.g));
   const me = ANIMALS[opt.animal], rest = ANIMALS.filter(a => a !== me), pace = [1.05, 1.01, .97, .93, .88].sort(() => Math.random() - .5);
   racers = [me, ...rest].map((a, i) => { const r = new Runner(a, i + 1, !i); Object.assign(r, { d: 0, goal: 0, v: 0, end: 0, base: pace[i - 1], w: Math.random() * 9, x: LANES[i], target: r.phase }); r.g.position.x = r.x; scene.add(r.g); return r; });
   R.len = DISTS[opt.dist][1]; R.t = 0; R.steps = 0; R.maxC = 0; R.rank = 6; combo.reset(); fx.attach(racers[0]); R.kcal = 0; $('kc').textContent = P.on ? '0kcal' : ''; $('combo').hidden = true; const waters = Math.max(2, Math.round(R.len / 400)); $('rn').textContent = '–'; $('total').textContent = 0; world.course(COURSES[opt.course][1], R.len * U); crowd.course(R.len * U, COURSES[opt.course][1] === 4 ? [1, 2, 3].map(i => world.zl * i) : [], waters);
-  R.sprints = [...Array(waters)].map((_, i) => R.len * (i + 1.5) / (waters + 1)); R.si = 0; R.sp = null; R.stars = 0; $('sprint').hidden = true; R.path = [0];
-  events.reset([...Array(waters + 1)].map((_, i) => R.len * (i + .2 + Math.random() * .04) / (waters + 1))); friends.reset([...Array(waters + 1)].map((_, i) => R.len * (i + .74 + Math.random() * .04) / (waters + 1))); haz.reset([...Array((waters + 1) * 2)].map((_, i) => R.len * ((i >> 1) + (i % 2 ? .62 : .36) + Math.random() * .03) / (waters + 1))); setGhost();
+  R.sprints = [...Array(waters + 1)].map((_, i) => R.len * (i + .5) / (waters + 1)); R.si = 0; R.sp = null; R.stars = 0; $('sprint').hidden = true; R.path = [0];
+  events.reset([...Array(waters + 1)].map((_, i) => R.len * (i + .2 + Math.random() * .04) / (waters + 1))); friends.reset(); R.have = 0; item(); haz.reset([...Array((waters + 1) * 2)].map((_, i) => R.len * ((i >> 1) + (i % 2 ? .62 : .36) + Math.random() * .03) / (waters + 1))); setGhost();
   drawMap();
 }
 /* ---------- 요약 지도 ---------- */
@@ -98,7 +99,7 @@ function sprint(dt) {
   const me = racers[0], s = R.sp;
   if (!s) { if (R.si < R.sprints.length && me.d >= R.sprints[R.si]) { R.si++; R.sp = { t: 10, from: R.steps, goal: clamp(Math.ceil(R.steps / Math.max(1, R.t) * 11.5), 10, 36) }; $('sprint').hidden = false; big('스퍼트!', 1.3); tune([523, 523, 784]); } return; }
   s.t -= dt; const n = R.steps - s.from; $('spN').textContent = `${Math.min(n, s.goal)} / ${s.goal}걸음`; $('spT').textContent = Math.max(0, Math.ceil(s.t)) + '초'; $('spB').style.width = clamp(n / s.goal) * 100 + '%';
-  if (n >= s.goal) { R.stars++; big('성공! 별 하나', 1.6); tune([659, 784, 988, 1319]); burst(); } else if (s.t > 0) return; else big('다음엔 꼭!', 1.3);
+  if (n >= s.goal) { R.stars++; R.have++; item(); big('별 획득! ' + (P.on ? '박수 짝짝' : '별을 눌러요'), 2); tune([659, 784, 988, 1319]); burst(); } else if (s.t > 0) return; else big('다음엔 꼭!', 1.3);
   R.sp = null; $('sprint').hidden = true;
 }
 function big(t, s = 1.4) { const e = $('big'); e.textContent = t; e.classList.remove('pop'); void e.offsetWidth; if (t) e.classList.add('pop'); R.msgT = s; }
@@ -119,10 +120,20 @@ function onStep(foot, t) {
 }
 
 const fmt = s => { const m = Math.floor(s / 60); return (m ? m + '분 ' : '') + (s % 60).toFixed(1) + '초'; };
+/* ---------- 별 쓰기: 박수 두 번(카메라) 또는 별 버튼으로 돌발 친구를 부릅니다 ---------- */
+const ICON = [
+  '<path d="M9 25a6 6 0 0 1 .6-12A8.5 8.5 0 0 1 26 11.500a6.800 6.800 0 0 1 1.500 13.500z" fill="#cbb8ff"/><path d="M12 25h4v5h-4zM20 25h4v5h-4z" fill="#ffd21f"/><circle cx="14.500" cy="18" r="1.500"/><circle cx="21.500" cy="18" r="1.500"/>',
+  '<circle cx="18" cy="19" r="11.500" fill="#4cc561"/><path d="M12 10q-4 9 0 18M18 7.500v23M24 10q4 9 0 18" stroke="#1f8a46" stroke-width="2" fill="none"/><circle cx="18" cy="20" r="7" fill="#ff6b78"/><circle cx="15.500" cy="19" r="1.300"/><circle cx="20.500" cy="19" r="1.300"/>',
+  '<path d="M5 30q-1-9 5-9l16 5 5 4z" fill="#ffc98a"/><path d="M20 28q-10-4-8-13 5-5 9-2 5-3 9 2 1 9-10 13z" fill="#ff3f55"/><path d="M16 12q5-6 10 0-5 3-10 0z" fill="#43b85a"/><circle cx="8.500" cy="24" r="1.300"/><path d="M17 18v2M21 21v2M25 17v2" stroke="#ffe9a8" stroke-width="1.500"/>'];
+function item() { const n = R.have, k = friends.next; $('item').dataset.on = n > 0 ? 1 : 0; $('itN').textContent = n; $('itI').innerHTML = ICON[k]; $('itT').textContent = n ? (P.on ? '박수 짝짝' : FRIENDS[k]) : '별 없음'; $('item').setAttribute('aria-label', `별 ${n}개, 다음 친구 ${FRIENDS[k]}`); }
+function useStar() {
+  if (R.mode !== 'run' || !R.have || friends.busy) { if (R.mode === 'run' && !R.have) tone(160, .15, .06); return; }
+  if (friends.call(s => big(s, 1.7))) { R.have--; R.used = (R.used || 0) + 1; item(); tune([784, 1047, 1319]); }
+}
 // 돌발 친구가 상대 선수의 속도를 바꿀 때 씁니다. 내 거리(한 걸음에 STRIDE m)는 바뀌지 않습니다.
 const rivals = () => racers.slice(1).filter(r => !r.end), helpers = {
   ahead: () => rivals().filter(r => r.d > racers[0].d).sort((a, b) => a.d - b.d)[0], behind: () => rivals().filter(r => r.d <= racers[0].d).sort((a, b) => b.d - a.d)[0],
-  first: () => rivals().filter(r => r.d > racers[0].d).sort((a, b) => b.d - a.d)[0], slowAll: () => { rivals().forEach(r => { r.mod = .62; r.modT = 4.5; }); return '모두 피하느라 느려져요!'; },
+  first: () => rivals().filter(r => r.d > racers[0].d).sort((a, b) => b.d - a.d)[0], slowAll: () => { rivals().forEach(r => { r.mod = .62; r.modT = 4.5; }); return '모두 느려져요!'; },
 };
 function finish(me) {
   const hard = LEVELS[opt.level][1]; for (const r of racers) if (!r.end) r.end = R.t + (R.len - r.d) / Math.max(1.5 * K, r.v || hard / 60 * STRIDE);
@@ -207,7 +218,7 @@ function tick(dt, now) {
   else if (m === 'count' && R.count > 2.2) { pos.set(3.6, 2.7, -7.5); aim.set(-.2, 1.2, 0); }
   else { const q = clamp(me.v / K / 7); pos.set(me.x * .55, 4.1 + far * .1 - q * .25 + me.lift * .3, far + q * .5); aim.set(me.x * .35 + R.pan, 1.5, -7); }
   const k = R.snap ? 1 : 1 - Math.exp(-dt * (m === 'count' ? 3.4 : 4)); if (m !== R.pm && (m === 'menu' || m === 'count' || m === 'done')) R.snap = 1, cam.position.copy(pos), look.copy(aim); R.pm = m; R.snap = 0;
-  cam.position.lerp(pos, k); look.lerp(aim, k); cam.lookAt(look); world.update(Math.max(0, base * U), t, dt, cam); crowd.update(Math.max(0, base * U), t); events.update(base, dt, t, m === 'run', tallView(), cam.position.x, s => big(s, 1.7)); haz.update(base, dt, t, m === 'run', racers, cam.position.x, s => big(s, 1.7)); friends.update(base, dt, t, m === 'run', s => big(s, 1.7), helpers); cheerSound(m);
+  cam.position.lerp(pos, k); look.lerp(aim, k); cam.lookAt(look); world.update(Math.max(0, base * U), t, dt, cam); crowd.update(Math.max(0, base * U), t); events.update(base, dt, t, m === 'run', tallView(), cam.position.x, s => big(s, 1.7)); haz.update(base, dt, t, m === 'run', racers, cam.position.x, s => big(s, 1.7)); friends.update(dt, t, m === 'run', s => big(s, 1.7), helpers); cheerSound(m);
 }
 function loop(now) {
   const dt = Math.min(.08, (now - prev) / 1000); prev = now;
@@ -257,14 +268,15 @@ function seen(r) {
     const c = sk.canvas; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } sk.clearRect(0, 0, w, h); if (lm) draw(sk, lm, w, h); $('stage').classList.toggle('ok', meter.legs);
     meter.legs ? say('스텝퍼를 밟아 보세요', '여섯 걸음이면 출발해요. 안 세지면 민감도를 높여 주세요.') : say(P.hint, '폰을 1.5~2m 앞에 세워 머리부터 발까지 나오게 해 주세요.');
   } else { const c = pc.canvas, cw = 200, ch = Math.round(200 * h / w); if (c.height !== ch || c.width !== cw) { c.width = cw; c.height = ch; } pc.drawImage(vid, 0, 0, cw, ch); if (lm) draw(pc, lm, cw, ch); }
+  if (lm && R.mode === 'run') { const c = clap.pose(lm, now, h / w); if (c === 1 && R.have) { tone(1200, .06, .1); $('item').classList.add('one'); setTimeout(() => $('item').classList.remove('one'), 1300); } if (c === 2) useStar(); }
   if (foot) onStep(foot, now);
 }
 
 /* ---------- 카메라 없이: 왼발, 오른발 번갈아 누르기 ---------- */
 let nextPad = 'L'; const pad = () => { $('pl').classList.toggle('next', nextPad === 'L'); $('pr').classList.toggle('next', nextPad === 'R'); };
 function tap(f) { if (R.mode !== 'run' || P.on || f !== nextPad) return; nextPad = f === 'L' ? 'R' : 'L'; pad(); const t = performance.now(); if (t - meter.last < 130) return; onStep(meter.step(f, t), t); }
-$('pl').onpointerdown = () => tap('L'); $('pr').onpointerdown = () => tap('R');
-addEventListener('keydown', e => { if (e.repeat) return; if (e.key === 'ArrowLeft') tap('L'); if (e.key === 'ArrowRight') tap('R'); });
+$('item').onclick = useStar; $('pl').onpointerdown = () => tap('L'); $('pr').onpointerdown = () => tap('R');
+addEventListener('keydown', e => { if (e.repeat) return; if (e.key === ' ' && R.mode === 'run') { e.preventDefault(); useStar(); } if (e.key === 'ArrowLeft') tap('L'); if (e.key === 'ArrowRight') tap('R'); });
 
 /* ---------- 버튼 ---------- */
 $('goCam').onclick = () => { audio(); startCam(); }; $('goTap').onclick = () => { audio(); stopCam(); startCount(); };
@@ -281,5 +293,5 @@ await Promise.race([Promise.all(['가', '1'].map(t => document.fonts.load('40px 
 world = new World(scene); crowd = new Crowd(scene); events = new Events(scene, world); fx = new ComboFx(scene); friends = new Friends(scene); haz = new Hazards(scene, world); setup();
 seg('animal', ANIMALS.map(a => a.kind), 'animal', setup); seg('course', COURSES.map(c => c[0]), 'course', setup); seg('dist', DISTS.map(d => d[0]), 'dist', setup); seg('level', LEVELS.map(l => l[0]), 'level');
 records.sort(); records.connect().then(drawRecs); show('menu'); $('goCam').disabled = $('goTap').disabled = false; $('goCam').textContent = '스텝퍼로 달리기';
-if (location.hash === '#test') window.__t = { R, P, world, events, combo, fx, friends, haz, ghost: () => ghost, big, meter, tick, onStep, startCount, racers: () => racers, render: () => renderer.render(scene, cam), step(n, dt, spm) { let a = performance.now(), i = 0; for (; n--;) { a += dt * 1000; if (spm && a - meter.last > 60000 / spm) onStep(meter.step(i++ % 2 ? 'R' : 'L', a), a); tick(dt, a); } this.render(); } };
+if (location.hash === '#test') window.__t = { R, P, world, events, combo, fx, friends, haz, clap, useStar, ghost: () => ghost, big, meter, tick, onStep, startCount, racers: () => racers, render: () => renderer.render(scene, cam), step(n, dt, spm) { let a = performance.now(), i = 0; for (; n--;) { a += dt * 1000; if (spm && a - meter.last > 60000 / spm) onStep(meter.step(i++ % 2 ? 'R' : 'L', a), a); tick(dt, a); } this.render(); } };
 else { requestAnimationFrame(loop); let z = 0; const w = () => { world.warm(z++); if (z < 4) setTimeout(w, 300); }; setTimeout(w, 600); }
