@@ -3,6 +3,7 @@ import { World, ZONES, TILE } from './world.js';
 import { Runner, ANIMALS } from './runners.js';
 import { StepMeter, SENS } from './steps.js';
 import { Hazards } from './hazards.js';
+import { Obstacles } from './obstacles.js';
 import { ClapMeter } from './clap.js';
 import { Friends, FRIENDS } from './friends.js';
 import { ComboFx } from './fx.js';
@@ -32,7 +33,7 @@ function seg(id, names, key, on) {
 /* ---------- 장면 ---------- */
 const renderer = new THREE.WebGLRenderer({ canvas: $('g'), antialias: true, powerPreference: 'high-performance' });
 const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(60, 1, .1, 600);
-const DPR = devicePixelRatio || 1, FLOOR = Math.min(DPR, 1.6); let ratio = Math.min(DPR, 2.5), poseGap = 33, W, H, world, crowd, events, fx, friends, haz, ghost = null, racers = [];
+const DPR = devicePixelRatio || 1, FLOOR = Math.min(DPR, 1.6); let ratio = Math.min(DPR, 2.5), poseGap = 33, W, H, world, crowd, events, fx, friends, haz, obs, ghost = null, racers = [];
 function size() { W = innerWidth; H = innerHeight; renderer.setPixelRatio(ratio); renderer.setSize(W, H, false); cam.aspect = W / H; cam.updateProjectionMatrix(); }
 addEventListener('resize', size); size();
 
@@ -56,7 +57,8 @@ function setup() {
   racers = [me, ...rest].map((a, i) => { const r = new Runner(a, i + 1, !i); Object.assign(r, { d: 0, goal: 0, v: 0, end: 0, base: pace[i - 1], w: Math.random() * 9, x: LANES[i], target: r.phase }); r.g.position.x = r.x; scene.add(r.g); return r; });
   R.len = DISTS[opt.dist][1]; R.t = 0; R.steps = 0; R.maxC = 0; R.rank = 6; combo.reset(); fx.attach(racers[0]); R.kcal = 0; $('kc').textContent = P.on ? '0kcal' : ''; $('combo').hidden = true; const waters = Math.max(2, Math.round(R.len / 400)); $('rn').textContent = '–'; $('total').textContent = 0; world.course(COURSES[opt.course][1], R.len * U); crowd.course(R.len * U, COURSES[opt.course][1] === 4 ? [1, 2, 3].map(i => world.zl * i) : [], waters);
   R.sprints = [...Array(waters + 1)].map((_, i) => R.len * (i + .5) / (waters + 1)); R.si = 0; R.sp = null; R.stars = 0; $('sprint').hidden = true; R.path = [0];
-  events.reset([...Array(waters + 1)].map((_, i) => R.len * (i + .2 + Math.random() * .04) / (waters + 1))); friends.reset(); R.have = 0; item(); haz.reset([...Array((waters + 1) * 2)].map((_, i) => R.len * ((i >> 1) + (i % 2 ? .62 : .36) + Math.random() * .03) / (waters + 1))); setGhost();
+  events.reset([...Array(waters + 1)].map((_, i) => R.len * (i + .2 + Math.random() * .04) / (waters + 1))); friends.reset(); R.have = 0; item();
+  obs.course([...Array((waters + 1) * 4)].map((_, i) => R.len * ((i >> 2) + [.13, .3, .73, .88][i % 4] + (Math.random() - .5) * .03) / (waters + 1)), U); R.oi = 0; R.warn = 0; R.upAt = -9; R.hold = 0; R.over = 0; haz.reset([...Array((waters + 1) * 2)].map((_, i) => R.len * ((i >> 1) + (i % 2 ? .62 : .36) + Math.random() * .03) / (waters + 1))); setGhost();
   drawMap();
 }
 /* ---------- 요약 지도 ---------- */
@@ -74,7 +76,7 @@ function drawMap() {
   const GO = { fill: '#ffffff', stroke: '#12303a', 'stroke-width': 1.6, 'stroke-dasharray': '2 1.6' }; if (ghost) { ghost.dot = el('circle', { r: 4.2, ...GO }); ghost.zdot = el('circle', { cy: 138, r: 5, fill: 'none', stroke: '#ffffff', 'stroke-width': 1.8, 'stroke-dasharray': '2.5 1.8' }); }
   $('dots').replaceChildren(...(ghost ? [ghost.dot] : []), ...[...racers].reverse().map(r => r.dot = el('circle', r.me ? { r: 5, fill: r.a.shirt, stroke: '#12303a', 'stroke-width': 2.2 } : { r: 3.6, fill: r.a.shirt, stroke: '#fff', 'stroke-width': 1.2 })));
   // 아래 띠는 내 앞뒤 20m를 확대한 모습입니다. 오른쪽이 앞이고, 더 먼 선수는 끝에 붙습니다.
-  $('zoom').replaceChildren(...[...racers].reverse().map(r => r.zdot = el('circle', { cy: 138, r: r.me ? 6.5 : 5, fill: r.a.shirt, stroke: '#fff', 'stroke-width': r.me ? 2.5 : 1.2 }))); if (ghost) $('zoom').append(ghost.zdot);
+  $('zoom').replaceChildren(...[...racers].reverse().map(r => r.zdot = el('circle', { cy: 138, r: r.me ? 6.5 : 5, fill: r.a.shirt, stroke: '#fff', 'stroke-width': r.me ? 2.5 : 1.2 }))); if (ghost) $('zoom').append(ghost.zdot); $('zoom').append(R.bar = el('rect', { y: 131, width: 3.5, height: 14, rx: 1.5, fill: '#ffd21f' }));
   moveMap();
 }
 function moveMap() {
@@ -83,6 +85,7 @@ function moveMap() {
     r.dot.setAttribute('cx', (x0 + (x1 - x0) * f - (y1 - y0) / l * o).toFixed(1)); r.dot.setAttribute('cy', (y0 + (y1 - y0) * f + (x1 - x0) / l * o).toFixed(1));
     r.zdot.setAttribute('cx', (80 + clamp((r.d - racers[0].d) / 20, -1, 1) * 68).toFixed(1));
   });
+  const ob = obs.at[R.oi], od = ob === undefined ? 99 : ob - racers[0].d; R.bar.setAttribute('visibility', od < 21 ? 'visible' : 'hidden'); R.bar.setAttribute('x', (78 + clamp(od / 20, -1, 1) * 68).toFixed(1));
   const me = racers[0], near = racers.slice(1).sort((a, b) => Math.abs(a.d - me.d) - Math.abs(b.d - me.d)), up = near.filter(r => r.d > me.d)[0], r = up || near[0];
   $('left').textContent = Math.max(0, Math.ceil(R.len - me.d)) + 'm 남음'; $('gap').textContent = (up ? '앞 ' : '뒤 ') + r.a.name + ' ' + Math.round(Math.abs(r.d - me.d)) + 'm';
 }
@@ -102,10 +105,12 @@ function sprint(dt) {
   if (n >= s.goal) { R.stars++; R.have++; item(); big('별 획득! ' + (P.on ? '박수 짝짝' : '별을 눌러요'), 2); tune([659, 784, 988, 1319]); burst(); } else if (s.t > 0) return; else big('다음엔 꼭!', 1.3);
   R.sp = null; $('sprint').hidden = true;
 }
-function big(t, s = 1.4) { const e = $('big'); e.textContent = t; e.classList.remove('pop'); void e.offsetWidth; if (t) e.classList.add('pop'); R.msgT = s; }
+// must: 장애물 안내처럼 다른 문구에 덮이면 안 되는 문구
+function big(t, s = 1.4, must) {
+  if (R.hold > 0 && !must) return; if (must) R.hold = s; const e = $('big'); e.textContent = t; e.classList.remove('pop'); void e.offsetWidth; if (t) e.classList.add('pop'); R.msgT = s; }
 function show(m) {
   R.mode = m; $('menu').hidden = $('title').hidden = m !== 'menu'; $('ready').hidden = m !== 'ready'; $('hud').hidden = !(m === 'count' || m === 'run'); $('res').hidden = m !== 'done'; $('recs').hidden = $('help').hidden = true;
-  $('pip').hidden = !P.on; $('pads').hidden = P.on; $('warn').hidden = true; if (m === 'menu') { $('big').textContent = ''; stopCam(); }
+  $('pip').hidden = !P.on; $('pads').hidden = $('jump').hidden = P.on; $('warn').hidden = true; if (m === 'menu') { $('big').textContent = ''; stopCam(); }
 }
 function startCount() { R.mode = 'count'; setup(); meter.reset(); R.count = 3.6; R.last = 9; show('count'); big('준비', 1); nextPad = 'L'; pad(); lockScreen(); }
 let wl; async function lockScreen() { try { wl = await navigator.wakeLock?.request('screen'); } catch { } }
@@ -116,10 +121,22 @@ function onStep(foot, t) {
   R.steps++; if (P.on && combo.last) R.kcal += stepKcal(t - combo.last, kg()); const n = combo.step(t), up = 1 + Math.min(n, 100) / 180; tone((foot === 'L' ? 196 : 247) * up, .07, .07, 'sine');   // 콤보가 쌓일수록 발소리가 높아집니다.
   const cb = $('combo'); cb.hidden = n < 10; if (n >= 10) { $('cbN').textContent = n; $('cbN').style.color = n >= 200 ? `hsl(${n * 24 % 360} 100% 72%)` : ''; cb.dataset.tier = combo.tier; cb.classList.remove('hit'); void cb.offsetWidth; cb.classList.add('hit'); }
   if (n === 20 || n === 50 || n % 100 === 0 && n) { big(n + '콤보!' + (n === 200 ? ' 무지개 불꽃' : ({ 300: ' 날개 활짝', 400: ' 다리가 쭉쭉', 500: ' 둥실 떠올라요' })[n] || ''), n >= 200 ? 1.9 : 1.3); tune(n >= 200 ? [659, 880, 1109, 1319, 1760] : [659, 880, 1109]); if (n >= 200) fx.boom(n >= 300, tallView()); }
-  const me = racers[0]; me.goal += STRIDE * haz.push; me.target += Math.PI; if (me.target - me.phase > Math.PI * 2.2) me.phase = me.target - Math.PI * 2.2;
+  const me = racers[0]; if (!(me.fall > 0)) me.goal += STRIDE * haz.push; me.target += Math.PI; if (me.target - me.phase > Math.PI * 2.2) me.phase = me.target - Math.PI * 2.2;
 }
 
 const fmt = s => { const m = Math.floor(s / 60); return (m ? m + '분 ' : '') + (s % 60).toFixed(1) + '초'; };
+/* ---------- 장애물: 닿기 전 2.5초 안에 손을 들었으면(또는 점프 버튼) 뛰어넘고, 아니면 넘어집니다 ---------- */
+const jumpUp = () => { if (R.mode === 'run') R.upAt = R.clock; };
+function hurdles(me, t) {
+  const at = obs.at, o = at[R.oi];
+  if (o !== undefined && !(me.fall > 0)) {
+    const eta = (o - .9 - me.d) / Math.max(.8, me.v), can = me.air || t - R.upAt < 2.5;
+    if (R.warn < 1 && eta < 4.2) { R.warn = 1; if (!me.air) { big('장애물이 와요!', 1.4, true); tone(330, .14, .12); tone(330, .14, .12, 'triangle', .2); } }
+    if (R.warn < 2 && eta < 2.4) { R.warn = 2; if (!can) { big(P.on ? '손 번쩍!' : '점프!', 1.8, true); tone(660, .2, .14); } }
+    if (me.d >= o - .9) { R.oi++; R.warn = 0; R.upAt = -9; if (can) { me.jump = .8; R.over++; R.hold = 0; big('훌쩍!', .9); tune([587, 880]); } else { me.fall = 2.3; big('꽈당! 넘어졌어요', 1.8, true); tone(150, .35, .16, 'sawtooth'); } }
+  }
+  for (const r of racers.slice(1)) { const q = at[r.oi || 0]; if (q !== undefined && r.d >= q - .9 && !(r.fall > 0)) { r.oi = (r.oi || 0) + 1; if (Math.random() < .84) r.jump = .8; else r.fall = 2.3; } }
+}
 /* ---------- 별 쓰기: 박수 두 번(카메라) 또는 별 버튼으로 돌발 친구를 부릅니다 ---------- */
 const ICON = [
   '<path d="M9 25a6 6 0 0 1 .6-12A8.5 8.5 0 0 1 26 11.500a6.800 6.800 0 0 1 1.500 13.500z" fill="#cbb8ff"/><path d="M12 25h4v5h-4zM20 25h4v5h-4z" fill="#ffd21f"/><circle cx="14.500" cy="18" r="1.500"/><circle cx="21.500" cy="18" r="1.500"/>',
@@ -181,6 +198,7 @@ const tallView = () => cam.aspect < .9;
 let prev = performance.now(), slow = 0; const look = new THREE.Vector3(), pos = new THREE.Vector3(0, 4, 9), aim = new THREE.Vector3(0, 1.5, -6);
 function tick(dt, now) {
   const me = racers[0], m = R.mode; R.clock = (R.clock || 0) + dt; const t = R.clock;
+  if (R.hold > 0) R.hold -= dt;
   if (R.msgT > 0 && (R.msgT -= dt) <= 0) $('big').textContent = '';
   if (m === 'count') { R.count -= dt; const n = Math.ceil(R.count - .6); if (n !== R.last && n <= 3) { R.last = n; if (n > 0) { big(String(n), 1); tone(440, .15, .15); } else { big('출발!', 1); tone(880, .5, .16); show('run'); meter.reset(); } } }
   if (m === 'run') {
@@ -195,7 +213,7 @@ function tick(dt, now) {
     if (R.t >= R.path.length * 2) R.path.push(+me.d.toFixed(1));
     if (ghost) { const g = ghostAt(R.t); ghost.v = dt ? (g - ghost.d) / dt : 0; ghost.d = g; ghost.phase += ghost.v / STRIDE * Math.PI * dt; }
     if (combo.check(now) >= 10) tone(180, .25, .06); if (combo.n < 10) $('combo').hidden = true; me.tall = combo.tier >= 6; me.air = combo.tier >= 7; fx.lift = me.lift; me.flame(combo.tier, t); fx.update(combo.tier, t, dt, cam.position.x);
-    sprint(dt); const pr = me.phase; me.phase += (me.target - me.phase) * (1 - Math.exp(-dt * 9)); if (!P.on && me.phase < pr) me.phase = pr;
+    hurdles(me, t); sprint(dt); const pr = me.phase; me.phase += (me.target - me.phase) * (1 - Math.exp(-dt * 9)); if (!P.on && me.phase < pr) me.phase = pr;
     const rank = 1 + racers.filter(r => r !== me && r.d > me.d).length;
     if (rank !== R.rank && R.t > 2.5) { if (rank < R.rank) { const p = racers.filter(r => r !== me && r.d <= me.d).sort((a, b) => b.d - a.d)[0]; big(rank === 1 ? '1등이에요!' : p ? p.a.name + ' 추월!' : '', 1.5); tune([659, 880]); $('rank').classList.remove('up'); void $('rank').offsetWidth; $('rank').classList.add('up'); } }
     R.rank = rank; const z = world.zone; if (R.zone !== undefined && z !== R.zone && COURSES[opt.course][1] === 4) big(ZONES[z].name + ' 코스', 1.6); R.zone = z;
@@ -218,7 +236,7 @@ function tick(dt, now) {
   else if (m === 'count' && R.count > 2.2) { pos.set(3.6, 2.7, -7.5); aim.set(-.2, 1.2, 0); }
   else { const q = clamp(me.v / K / 7); pos.set(me.x * .55, 4.1 + far * .1 - q * .25 + me.lift * .3, far + q * .5); aim.set(me.x * .35 + R.pan, 1.5, -7); }
   const k = R.snap ? 1 : 1 - Math.exp(-dt * (m === 'count' ? 3.4 : 4)); if (m !== R.pm && (m === 'menu' || m === 'count' || m === 'done')) R.snap = 1, cam.position.copy(pos), look.copy(aim); R.pm = m; R.snap = 0;
-  cam.position.lerp(pos, k); look.lerp(aim, k); cam.lookAt(look); world.update(Math.max(0, base * U), t, dt, cam); crowd.update(Math.max(0, base * U), t); events.update(base, dt, t, m === 'run', tallView(), cam.position.x, s => big(s, 1.7)); haz.update(base, dt, t, m === 'run', racers, cam.position.x, s => big(s, 1.7)); friends.update(dt, t, m === 'run', s => big(s, 1.7), helpers); cheerSound(m);
+  cam.position.lerp(pos, k); look.lerp(aim, k); cam.lookAt(look); world.update(Math.max(0, base * U), t, dt, cam); crowd.update(Math.max(0, base * U), t); events.update(base, dt, t, m === 'run', tallView(), cam.position.x, s => big(s, 1.7)); obs.update(base, m === 'run' || m === 'count' || m === 'done'); haz.update(base, dt, t, m === 'run', racers, cam.position.x, s => big(s, 1.7)); friends.update(dt, t, m === 'run', s => big(s, 1.7), helpers); cheerSound(m);
 }
 function loop(now) {
   const dt = Math.min(.08, (now - prev) / 1000); prev = now;
@@ -268,6 +286,7 @@ function seen(r) {
     const c = sk.canvas; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } sk.clearRect(0, 0, w, h); if (lm) draw(sk, lm, w, h); $('stage').classList.toggle('ok', meter.legs);
     meter.legs ? say('스텝퍼를 밟아 보세요', '여섯 걸음이면 출발해요. 안 세지면 민감도를 높여 주세요.') : say(P.hint, '폰을 1.5~2m 앞에 세워 머리부터 발까지 나오게 해 주세요.');
   } else { const c = pc.canvas, cw = 200, ch = Math.round(200 * h / w); if (c.height !== ch || c.width !== cw) { c.width = cw; c.height = ch; } pc.drawImage(vid, 0, 0, cw, ch); if (lm) draw(pc, lm, cw, ch); }
+  if (lm && [15, 16].some(i => (lm[i].visibility ?? 1) > .4 && lm[i].y < lm[0].y - .02)) jumpUp();
   if (lm && R.mode === 'run') { const c = clap.pose(lm, now, h / w); if (c === 1 && R.have) { tone(1200, .06, .1); $('item').classList.add('one'); setTimeout(() => $('item').classList.remove('one'), 1300); } if (c === 2) useStar(); }
   if (foot) onStep(foot, now);
 }
@@ -275,8 +294,8 @@ function seen(r) {
 /* ---------- 카메라 없이: 왼발, 오른발 번갈아 누르기 ---------- */
 let nextPad = 'L'; const pad = () => { $('pl').classList.toggle('next', nextPad === 'L'); $('pr').classList.toggle('next', nextPad === 'R'); };
 function tap(f) { if (R.mode !== 'run' || P.on || f !== nextPad) return; nextPad = f === 'L' ? 'R' : 'L'; pad(); const t = performance.now(); if (t - meter.last < 130) return; onStep(meter.step(f, t), t); }
-$('item').onclick = useStar; $('pl').onpointerdown = () => tap('L'); $('pr').onpointerdown = () => tap('R');
-addEventListener('keydown', e => { if (e.repeat) return; if (e.key === ' ' && R.mode === 'run') { e.preventDefault(); useStar(); } if (e.key === 'ArrowLeft') tap('L'); if (e.key === 'ArrowRight') tap('R'); });
+$('item').onclick = useStar; $('jump').onpointerdown = jumpUp; $('pl').onpointerdown = () => tap('L'); $('pr').onpointerdown = () => tap('R');
+addEventListener('keydown', e => { if (e.repeat) return; if (e.key === 'ArrowUp') { e.preventDefault(); jumpUp(); } if (e.key === ' ' && R.mode === 'run') { e.preventDefault(); useStar(); } if (e.key === 'ArrowLeft') tap('L'); if (e.key === 'ArrowRight') tap('R'); });
 
 /* ---------- 버튼 ---------- */
 $('goCam').onclick = () => { audio(); startCam(); }; $('goTap').onclick = () => { audio(); stopCam(); startCount(); };
@@ -290,8 +309,8 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && (R
 
 /* ---------- 시작 ---------- */
 await Promise.race([Promise.all(['가', '1'].map(t => document.fonts.load('40px "Black Han Sans"', t))).catch(() => { }), new Promise(r => setTimeout(r, 2500))]);
-world = new World(scene); crowd = new Crowd(scene); events = new Events(scene, world); fx = new ComboFx(scene); friends = new Friends(scene); haz = new Hazards(scene, world); setup();
+world = new World(scene); crowd = new Crowd(scene); events = new Events(scene, world); fx = new ComboFx(scene); friends = new Friends(scene); haz = new Hazards(scene, world); obs = new Obstacles(scene, world); setup();
 seg('animal', ANIMALS.map(a => a.kind), 'animal', setup); seg('course', COURSES.map(c => c[0]), 'course', setup); seg('dist', DISTS.map(d => d[0]), 'dist', setup); seg('level', LEVELS.map(l => l[0]), 'level');
 records.sort(); records.connect().then(drawRecs); show('menu'); $('goCam').disabled = $('goTap').disabled = false; $('goCam').textContent = '스텝퍼로 달리기';
-if (location.hash === '#test') window.__t = { R, P, world, events, combo, fx, friends, haz, clap, useStar, ghost: () => ghost, big, meter, tick, onStep, startCount, racers: () => racers, render: () => renderer.render(scene, cam), step(n, dt, spm) { let a = performance.now(), i = 0; for (; n--;) { a += dt * 1000; if (spm && a - meter.last > 60000 / spm) onStep(meter.step(i++ % 2 ? 'R' : 'L', a), a); tick(dt, a); } this.render(); } };
+if (location.hash === '#test') window.__t = { R, P, world, events, combo, fx, friends, haz, obs, jumpUp, clap, useStar, ghost: () => ghost, big, meter, tick, onStep, startCount, racers: () => racers, render: () => renderer.render(scene, cam), step(n, dt, spm) { let a = performance.now(), i = 0; for (; n--;) { a += dt * 1000; if (spm && a - meter.last > 60000 / spm) onStep(meter.step(i++ % 2 ? 'R' : 'L', a), a); tick(dt, a); } this.render(); } };
 else { requestAnimationFrame(loop); let z = 0; const w = () => { world.warm(z++); if (z < 4) setTimeout(w, 300); }; setTimeout(w, 600); }

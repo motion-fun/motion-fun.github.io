@@ -1,4 +1,4 @@
-// 돌발 변수: 눈(모두 미끄덩), 앞바람(느려짐), 뒷바람(빨라짐), 번개 신발(상대 한 명이 빨라짐)
+// 돌발 변수: 눈(풍경만 바뀜), 앞바람(느려짐), 뒷바람(빨라짐), 번개 신발(상대 한 명이 빨라짐)
 import * as THREE from './lib/three.module.min.js';
 const ga = n => n + ((n.charCodeAt(n.length - 1) - 0xAC00) % 28 ? '이' : '가'), KINDS = ['snow', 'head', 'tail', 'dash'];
 const ramp = (t, a, b, c) => Math.min(1, Math.max(0, t / a), Math.max(0, (b - t) / c));
@@ -35,12 +35,11 @@ export class Hazards {
   // push: 한 걸음이 나아가는 비율. 모든 선수에게 똑같이 적용됩니다.
   update(d, dt, clock, run, racers, camX, say) {
     if (run && this.next < this.plan.length && d >= this.plan[this.next].d) {
-      this.k = this.plan[this.next++].k; this.t = 0; this.fell = false;
+      this.k = this.plan[this.next++].k; this.t = 0;
       if (this.k === 'dash') { const c = racers.slice(1).filter(r => !r.end), r = c[Math.floor(Math.random() * c.length)]; if (r) { r.mod = 1.65; r.modT = 6; say(ga(r.a.name) + ' 빨라져요!'); } }
-      else say({ snow: '눈이 와요, 조심!', head: '앞바람! 느려져요', tail: '뒷바람! 빨라져요' }[this.k]);
+      else say({ snow: '눈이 와요!', head: '앞바람! 느려져요', tail: '뒷바람! 빨라져요' }[this.k]);
     }
     this.t += dt; const t = this.t, k = this.k, s = k === 'snow' ? ramp(t, 1.2, 12, 3) : 0, w = k === 'head' || k === 'tail' ? ramp(t, .8, 9, 1.2) : 0, dir = k === 'tail' ? -1 : 1;
-    if (k === 'snow' && t > 2.6 && !this.fell && run) { this.fell = true; racers.forEach(r => r.fall = 2.3); say('미끄덩! 모두 넘어졌어요'); }
     this.push = w > .3 ? (k === 'head' ? .7 : 1.3) : 1; this.lean = -w * dir * .22; this.blow = w; this.world.mood.snow = s;
     this.snow.visible = s > .02; if (this.snow.visible) { const p = this.snow.geometry.attributes.position; this.snow.material.opacity = s; this.flakes.forEach((f, i) => { f[1] -= f[3] * dt; if (f[1] < 0) f[1] += 15; p.setXYZ(i, f[0] + camX + Math.sin(clock * 1.4 + f[4]) * .6, f[1], f[2]); }); p.needsUpdate = true; }
     this.wind.visible = this.leaves.visible = w > .02; if (this.wind.visible) {
