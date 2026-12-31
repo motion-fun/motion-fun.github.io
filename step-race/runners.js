@@ -20,7 +20,7 @@ const piv = (p, x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, 
 function tag(text, me) {
   const c = document.createElement('canvas'); c.width = 768; c.height = 288; const x = c.getContext('2d'); x.scale(3, 3);
   x.fillStyle = me ? '#ff4d2e' : '#12303a'; x.beginPath(); x.roundRect(28, 8, 200, 62, 31); x.fill(); if (me) { x.beginPath(); x.moveTo(108, 66); x.lineTo(148, 66); x.lineTo(128, 92); x.fill(); }
-  x.fillStyle = '#fff'; x.font = '42px "Black Han Sans",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 128, 42);
+  x.fillStyle = '#fff'; x.font = '42px "Black Han Sans",sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, 128, 42, 184);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const s = new THREE.Sprite(bendy(new THREE.SpriteMaterial({ map: t, depthTest: !me, fog: false }))); s.scale.set(.96, .36, 1); s.position.y = 2.95; return s;
 }
 function bib(n) {
