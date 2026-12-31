@@ -140,15 +140,15 @@ function onStep(foot, t) {
 }
 
 const fmt = s => { const m = Math.floor(s / 60); return (m ? m + '분 ' : '') + (s % 60).toFixed(1) + '초'; };
-/* ---------- 장애물: 닿기 전 2.5초 안에 손을 들었으면(또는 점프 버튼) 뛰어넘고, 아니면 넘어집니다 ---------- */
-const jumpUp = () => { if (R.mode === 'run') R.upAt = R.clock; };
+/* ---------- 점프: 언제든 바로 뜁니다. 장애물은 공중에 있거나 닿기 전 2.5초 안에 점프했으면 넘고, 아니면 넘어집니다 ---------- */
+function jumpUp(hop = true) { if (R.mode !== 'run') return; R.upAt = R.clock; const me = racers[0]; if (hop && me.jump <= 0 && !(me.fall > 0)) { me.jump = .8; tone(440, .09, .09, 'sine'); tone(660, .1, .08, 'sine', .07); } }
 function hurdles(me, t) {
   const at = obs.at, o = at[R.oi];
   if (o !== undefined && !(me.fall > 0)) {
-    const eta = (o - .9 - me.d) / Math.max(.8, me.v), can = me.air || t - R.upAt < 2.5;
+    const eta = (o - .9 - me.d) / Math.max(.8, me.v), can = me.air || me.jump > 0 || t - R.upAt < 2.5;
     if (R.warn < 1 && eta < 4.2) { R.warn = 1; if (!me.air) { big('장애물이 와요!', 1.4, true); tone(330, .14, .12); tone(330, .14, .12, 'triangle', .2); } }
     if (R.warn < 2 && eta < 2.4) { R.warn = 2; if (!can) { big(P.on ? '손 번쩍!' : '점프!', 1.8, true); tone(660, .2, .14); } }
-    if (me.d >= o - .9) { R.oi++; R.warn = 0; R.upAt = -9; if (can) { me.jump = .8; R.over++; R.hold = 0; if (++R.streak % 3 === 0) { R.have++; item(); big('3연속 점프! 별 하나', 1.9, true); tune([659, 784, 988, 1319]); burst(); } else { big('훌쩍! ' + R.streak % 3 + '연속', .9); tune([587, 880]); } } else { R.streak = 0; me.fall = 2.3; big('꽈당! 넘어졌어요', 1.8, true); tone(150, .35, .16, 'sawtooth'); } }
+    if (me.d >= o - .9) { R.oi++; R.warn = 0; R.upAt = -9; if (can) { if (me.jump < .4) me.jump = .8 - Math.max(0, me.jump);   /* 내려오던 중이면 같은 높이에서 다시 떠오릅니다 */ R.over++; R.hold = 0; if (++R.streak % 3 === 0) { R.have++; item(); big('3연속 점프! 별 하나', 1.9, true); tune([659, 784, 988, 1319]); burst(); } else { big('훌쩍! ' + R.streak % 3 + '연속', .9); tune([587, 880]); } } else { R.streak = 0; me.fall = 2.3; big('꽈당! 넘어졌어요', 1.8, true); tone(150, .35, .16, 'sawtooth'); } }
   }
   for (const r of racers.slice(1)) { const q = at[r.oi || 0]; if (q !== undefined && r.d >= q - .9 && !(r.fall > 0)) { r.oi = (r.oi || 0) + 1; if (Math.random() < .84) r.jump = .8; else r.fall = 2.3; } }
 }
@@ -355,7 +355,7 @@ function seen(r) {
     const c = sk.canvas; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } sk.clearRect(0, 0, w, h); if (lm) draw(sk, lm, w, h); $('stage').classList.toggle('ok', meter.legs);
     meter.legs ? say('스텝퍼를 밟아 보세요', '여섯 걸음이면 출발해요. 안 세지면 민감도를 높여 주세요.') : say(P.hint, '폰을 1.5~2m 앞에 세워 머리부터 발까지 나오게 해 주세요.');
   } else { const c = pc.canvas, cw = 200, ch = Math.round(200 * h / w); if (c.height !== ch || c.width !== cw) { c.width = cw; c.height = ch; } pc.drawImage(vid, 0, 0, cw, ch); if (lm) draw(pc, lm, cw, ch); }
-  if (lm && [15, 16].some(i => (lm[i].visibility ?? 1) > .4 && lm[i].y < lm[0].y - .02)) jumpUp();
+  if (lm && [15, 16].some(i => (lm[i].visibility ?? 1) > .4 && lm[i].y < lm[0].y - .02)) { jumpUp(now - (P.handAt || 0) > 250); P.handAt = now; }   // 손을 새로 들 때마다 한 번 뜁니다.
   if (lm && R.mode === 'run') { const c = clap.pose(lm, now, h / w); if (c === 1 && R.have) { tone(1200, .06, .1); $('item').classList.add('one'); setTimeout(() => $('item').classList.remove('one'), 1300); } if (c === 2) useStar(); }
   if (foot) onStep(foot, now);
 }
@@ -363,7 +363,7 @@ function seen(r) {
 /* ---------- 카메라 없이: 왼발, 오른발 번갈아 누르기 ---------- */
 let nextPad = 'L'; const pad = () => { $('pl').classList.toggle('next', nextPad === 'L'); $('pr').classList.toggle('next', nextPad === 'R'); };
 function tap(f) { if (R.mode !== 'run' || P.on || f !== nextPad) return; nextPad = f === 'L' ? 'R' : 'L'; pad(); const t = performance.now(); if (t - meter.last < 130) return; onStep(meter.step(f, t), t); }
-$('item').onclick = useStar; $('jump').onpointerdown = jumpUp; $('pl').onpointerdown = () => tap('L'); $('pr').onpointerdown = () => tap('R');
+$('item').onclick = useStar; $('jump').onpointerdown = () => jumpUp(); $('pl').onpointerdown = () => tap('L'); $('pr').onpointerdown = () => tap('R');
 addEventListener('keydown', e => { if (e.repeat) return; if (e.key === 'ArrowUp') { e.preventDefault(); jumpUp(); } if (e.key === ' ' && R.mode === 'run') { e.preventDefault(); useStar(); } if (e.key === 'ArrowLeft') tap('L'); if (e.key === 'ArrowRight') tap('R'); });
 
 /* ---------- 버튼 ---------- */
